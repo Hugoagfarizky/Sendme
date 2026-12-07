@@ -1,0 +1,50 @@
+<div align="center">
+  <img src="logos/export/sendme-logo.svg" alt="Sendme logo" width="88" height="88" />
+  <h1>Sendme</h1>
+  <p><strong>Send photos, videos and whole albums from your phone to your Windows laptop over local WiFi. No app on the phone.</strong></p>
+
+  <p>
+    <img src="https://img.shields.io/badge/Rust-Core-1D4ED8?style=flat-square&logo=rust&logoColor=white" alt="Rust" />
+    <img src="https://img.shields.io/badge/Tauri-v2-1E40AF?style=flat-square&logo=tauri&logoColor=white" alt="Tauri v2" />
+    <img src="https://img.shields.io/badge/React-19%20%2B%20TypeScript-0F2A6B?style=flat-square&logo=react&logoColor=white" alt="React + TypeScript" />
+    <img src="https://img.shields.io/badge/Status-Planning-93C5FD?style=flat-square" alt="Status: planning" />
+  </p>
+</div>
+
+---
+
+## How it works
+
+1. Open **Sendme** on your laptop. It shows a QR code.
+2. Scan it with your phone (Android or iPhone). The Sendme page opens in the phone's browser.
+3. Pick photos and videos, or **send a whole album**. Files arrive in `Pictures\Sendme\<Album>` in full quality, with their original dates.
+
+Phone and laptop must be on the same WiFi (or the laptop on the phone's hotspot). Nothing goes through the internet.
+
+## Planned features
+
+- **No phone app.** Works in Android Chrome and iPhone Safari.
+- **Whole albums.** Android can pick an album folder directly. On iPhone, select all photos of an album and name it.
+- **Original files.** Full quality, original names and dates. Large videos stream straight to disk.
+- **Private on shared WiFi.** Only phones that scanned your QR code can send.
+- **No duplicates.** Re-sending an album skips files that are already on the laptop.
+- **Two phones at once**, with live progress on both the phone and the laptop.
+
+## Status
+
+Planning. No code yet. See:
+
+| Document | What's in it |
+|---|---|
+| [PRD.md](PRD.md) | Requirements, API, milestones and acceptance tests (Indonesian) |
+| [PRODUCT.md](PRODUCT.md) | Users, purpose, principles and constraints |
+| [DESIGN.md](DESIGN.md) | Visual system: the blue member of the Kairo · Vaulty · Nexo family |
+| [AGENTS.md](AGENTS.md) | Guide for AI coding agents working on this repo |
+
+## Stack
+
+Rust · Tauri v2 · axum + tokio (LAN server) · React 19 + TypeScript + Tailwind CSS 4 · a framework-free phone page embedded in the binary.
+
+## Family
+
+Sendme shares its stack and brand grammar with [Kairo](https://github.com/Hugoagfarizky/Kairo) (amber) and [Vaulty](https://github.com/Hugoagfarizky/Vaulty) (violet).

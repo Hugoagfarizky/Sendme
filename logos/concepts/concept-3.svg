@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <!-- Sendme app mark (blue). Paper plane: white upper wing, two tinted folds. Same family as Kairo (amber), Vaulty (violet) and Nexo (teal). -->
+  <defs>
+    <linearGradient id="sendme-tile" x1="20" y1="4" x2="108" y2="124" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1D4ED8" />
+      <stop offset="100%" stop-color="#0F2A6B" />
+    </linearGradient>
+  </defs>
+  <rect id="tile" x="4" y="4" width="120" height="120" rx="28" fill="url(#sendme-tile)" />
+  <g id="icon" transform="translate(12.8 12.8) scale(0.8)">
+    <polygon points="14,60 114,20 52,76" fill="#FFFFFF" />
+    <polygon points="52,76 114,20 78,106" fill="#BFDBFE" />
+    <polygon points="52,76 66,92 52,106" fill="#93C5FD" />
+  </g>
+</svg>

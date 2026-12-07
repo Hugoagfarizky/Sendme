@@ -1,0 +1,22 @@
+# Build & cache
+target/
+node_modules/
+dist/
+.cache/
+src-tauri/gen/
+
+# Partial uploads from local testing
+*.sendme-part
+
+# Impeccable runtime (config, surfaces and design.json stay committed)
+.impeccable/questions/
+.impeccable/mocks/
+.impeccable/review/
+.impeccable/config.local.json
+
+# OS & editor
+.DS_Store
+Thumbs.db
+*.log
+.vscode/
+.idea/
