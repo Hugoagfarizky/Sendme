@@ -18,6 +18,7 @@
   <body>
     <main id="app" aria-live="polite"></main>
     <!-- Kept outside #app so re-rendering never drops a picker mid-selection. -->
+    <input id="pick-gallery" type="file" accept="image/*,video/*" multiple hidden />
     <input id="pick-browse" type="file" multiple hidden />
     <script type="module" src="/src/main.ts"></script>
   </body>

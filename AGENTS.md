@@ -15,7 +15,7 @@ Sibling apps by the same owner share stack and brand grammar: `D:\Github\Kairo` 
 
 ## Status
 
-M0, M1 and M2 done: the receiver (axum server, key + 6-digit pairing code, batches, streaming uploads, sanitising, duplicates, dates, LAN address, QR) runs inside the Tauri app, the window shows the QR code, address and code, and the phone page (`phone/`, built into `phone/dist` and embedded by `sendme-core`) pairs, picks photos and videos (one picker; a whole album is "select all" plus an album name) and sends them. M2 was tested in a browser at phone size; the real-phone checks (Android album, 50 photos from iPhone) are still for the owner to run. Next is M3 (desktop transfers list, settings). Follow the milestones in PRD §10 in order (M0 → M4). Don't skip ahead to UI polish before the core server is tested.
+M0, M1 and M2 done: the receiver (axum server, key + 6-digit pairing code, batches, streaming uploads, sanitising, duplicates, dates, LAN address, QR) runs inside the Tauri app, the window shows the QR code, address and code, and the phone page (`phone/`, built into `phone/dist` and embedded by `sendme-core`) pairs, picks photos and videos (From gallery or From Files; a whole album is "select all" plus an album name) and sends them. M2 was tested in a browser at phone size; the real-phone checks (Android album, 50 photos from iPhone) are still for the owner to run. Next is M3 (desktop transfers list, settings). Follow the milestones in PRD §10 in order (M0 → M4). Don't skip ahead to UI polish before the core server is tested.
 
 Toolchain note: Rust is `stable-x86_64-pc-windows-gnu`. `src-tauri/build.rs` carries Vaulty's MinGW manifest fix. Tauri crates are pinned to Vaulty's working set, and Cargo.lock pins `tauri-codegen` at 2.6.3. Don't run a bare `cargo update`.
 
@@ -71,7 +71,7 @@ npx tauri icon logos/export/sendme-logo.svg   # regenerate all app icons
 ### UI
 - UI copy is **English**, in sentence case. Follow DESIGN.md tokens. Don't hard-code colours that have a token.
 - Every screen needs light and dark themes and every state listed in DESIGN.md (waiting, connected, receiving, done, failed, no network, firewall help).
-- The phone page must work in iPhone Safari and Android Chrome. It has one file picker with no `accept` filter, so phones open their Files app; there is no folder picker (`webkitdirectory`), because the owner wants album picking through Files, and Android's folder picker does not show gallery albums. Feature-detect, don't sniff; the user agent is only used for iPhone-specific help text and the default device name.
+- The phone page must work in iPhone Safari and Android Chrome. It has two file pickers: From gallery (`accept="image/*,video/*"`, so an album shows its photos and videos together) and From Files (no `accept`, so phones open their Files app). There is no folder picker (`webkitdirectory`), because the owner wants album picking through Files, and Android's folder picker does not show gallery albums. Feature-detect, don't sniff; the user agent is only used for iPhone-specific help text and the default device name.
 
 ### Code style
 - Rust: `rustfmt` defaults, `thiserror` for library errors, `anyhow` only at the app edge. No `unwrap()` on anything that comes from the network or the disk.
