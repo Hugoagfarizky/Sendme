@@ -4,16 +4,16 @@ export interface Picked {
   id: string;
   file: File;
   name: string;
-  /** Subfolder inside the album, "" when none. */
+  /** Subfolder inside the album. Always "" today: the picker gives no folder paths. */
   dir: string;
   kind: "photo" | "video";
 }
 
 export interface Selection {
   items: Picked[];
-  /** Album name taken from a picked folder, if any. */
+  /** Album name to prefill, e.g. when retrying a run. */
   album: string | null;
-  /** Files in a picked folder that are not photos or videos. */
+  /** Picked files that are not photos or videos. */
   ignored: number;
 }
 
@@ -33,34 +33,18 @@ function kindOf(file: File): Picked["kind"] | null {
   return null;
 }
 
-export function fromFileList(list: FileList, fromFolder: boolean): Selection {
-  const files = Array.from(list);
-  let album: string | null = null;
+export function fromFileList(list: FileList): Selection {
   let ignored = 0;
-
-  const entries = files
-    .map((file) => {
-      const parts = (file.webkitRelativePath || "").split("/").filter(Boolean);
-      if (fromFolder && parts.length > 1 && album === null) album = parts[0];
-      const dir = fromFolder && parts.length > 2 ? parts.slice(1, -1).join("/") : "";
-      return { file, dir, path: parts.join("/") || file.name };
-    })
-    .filter(({ file }) => {
-      if (kindOf(file)) return true;
+  const items: Picked[] = [];
+  for (const file of Array.from(list)) {
+    const kind = kindOf(file);
+    if (!kind) {
       ignored += 1;
-      return false;
-    });
-
-  if (fromFolder) entries.sort((a, b) => a.path.localeCompare(b.path, undefined, { numeric: true }));
-
-  const items = entries.map(({ file, dir }, index) => ({
-    id: `f${index}`,
-    file,
-    name: file.name,
-    dir,
-    kind: kindOf(file) ?? "photo",
-  }));
-  return { items, album, ignored };
+      continue;
+    }
+    items.push({ id: `f${items.length}`, file, name: file.name, dir: "", kind });
+  }
+  return { items, album: null, ignored };
 }
 
 export function totalBytes(items: Picked[]): number {

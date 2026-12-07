@@ -83,9 +83,9 @@ Prioritas: **P0** wajib ada di v1 · **P1** sebaiknya ada di v1 · **P2** nanti.
 ### 5.2 Halaman HP
 | ID | Kebutuhan | Prioritas |
 |---|---|---|
-| F-10 | Tombol **Browse files**: pemilih file tanpa `accept`, jadi HP membuka aplikasi File (bukan galeri) untuk memilih foto dan video dari folder mana pun. File non-foto/video dilewati. Tidak ada tombol pemilih galeri. | P0 |
-| F-11 | Tombol **Whole album**: di Android Chrome membuka pemilih folder di aplikasi File (`webkitdirectory`). Nama folder menjadi nama album, subfolder ikut, dan file non-foto/video otomatis dilewati. | P0 |
-| F-12 | Di iPhone dan browser tanpa pemilih folder: tombol album membuka pemilih file yang sama dengan **Browse files** (di iPhone menawarkan Photo Library atau Files), ditambah kolom **Album name**. | P0 |
+| F-10 | Satu tombol **Choose photos and videos**: pemilih file tanpa `accept`, jadi HP membuka aplikasi File (bukan galeri). Bisa memilih beberapa file atau satu album utuh (buka foldernya, pilih semua). File non-foto/video dilewati. | P0 |
+| F-11 | Kirim satu album: pilih semua foto di folder album, lalu isi **Album name** di layar ringkasan. Tidak ada tombol album terpisah dan tidak ada pemilih folder (`webkitdirectory`), karena pemilih folder Android tidak menampilkan album Galeri. | P0 |
+| F-12 | iPhone memakai tombol yang sama; Safari menawarkan Photo Library atau Files. | P0 |
 | F-13 | Layar ringkasan sebelum kirim: jumlah file, total ukuran, nama album (bisa diedit), dan jumlah file yang sudah ada di laptop (akan dilewati). | P0 |
 | F-14 | Progres total (persen, MB/s, perkiraan sisa waktu) dan progres per file. | P0 |
 | F-15 | Tombol **Cancel** untuk menghentikan kiriman. File yang sudah selesai tetap tersimpan. | P0 |

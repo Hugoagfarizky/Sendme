@@ -17,14 +17,14 @@
 
 1. Open **Sendme** on your laptop. It shows a QR code.
 2. Scan it with your phone (Android or iPhone), or type the address shown and enter the 6-digit code. The Sendme page opens in the phone's browser. Add it to your home screen to skip this next time.
-3. Pick photos and videos, or **send a whole album**. Files arrive in `Pictures\Sendme\<Album>` in full quality, with their original dates.
+3. Pick photos and videos, or select all of an album and give it a name. Files arrive in `Pictures\Sendme\<Album>` in full quality, with their original dates.
 
 Phone and laptop must be on the same WiFi (or the laptop on the phone's hotspot). Nothing goes through the internet.
 
 ## Planned features
 
 - **No phone app.** Works in Android Chrome and iPhone Safari.
-- **Whole albums.** Android can pick an album folder directly. On iPhone, select all photos of an album and name it.
+- **Whole albums.** Open the album's folder, select all, and name it. It becomes one folder on the laptop.
 - **Original files.** Full quality, original names and dates. Large videos stream straight to disk.
 - **Private on shared WiFi.** Only phones that scanned your QR code can send.
 - **No duplicates.** Re-sending an album skips files that are already on the laptop.
@@ -32,7 +32,7 @@ Phone and laptop must be on the same WiFi (or the laptop on the phone's hotspot)
 
 ## Status
 
-**M2 done:** the phone page works. Scan the QR code (or type the address and 6-digit code), pick photos and videos or a whole album folder (Android), and they land on the laptop with their original dates. Files already there are skipped. The desktop transfers list and settings come in M3. See:
+**M2 done:** the phone page works. Scan the QR code (or type the address and 6-digit code), pick photos and videos or a whole album, and they land on the laptop with their original dates. Files already there are skipped. The desktop transfers list and settings come in M3. See:
 
 | Document | What's in it |
 |---|---|

@@ -29,15 +29,11 @@ const PARALLEL_UPLOADS = 2;
 const RETRY_DELAYS_MS = [1500, 4000];
 
 const app = document.getElementById("app") as HTMLElement;
-const pickFolder = document.getElementById("pick-folder") as HTMLInputElement;
 // No `accept` filter, so phones open their file manager instead of the gallery.
 const pickBrowse = document.getElementById("pick-browse") as HTMLInputElement;
 
 const ua = navigator.userAgent;
 const isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-// iPhone Safari exposes the property but never shows a folder picker, so this
-// is the one place we look at the user agent (AGENTS.md).
-const canPickFolder = !isIOS && "webkitdirectory" in HTMLInputElement.prototype;
 const isStandalone =
   window.matchMedia("(display-mode: standalone)").matches ||
   (navigator as Navigator & { standalone?: boolean }).standalone === true;
@@ -46,7 +42,6 @@ let accessKey = "";
 let device = "";
 let laptopName = "your laptop";
 let selection: Selection | null = null;
-let albumMode = false;
 let activeRun: Run | null = null;
 
 // ------------------------------------------------------------------ helpers
@@ -192,23 +187,14 @@ function homeHint(): string {
 }
 
 function renderHome(message = ""): void {
-  const albumText = canPickFolder
-    ? "Open the Files app and pick a whole folder, like DCIM/Camera or WhatsApp Images."
-    : "Pick every photo in one album, then give it a name.";
   show(
     `<h1>Send to <span class="nowrap">${escape(laptopName)}</span></h1>
      ${message ? `<p class="notice">${escape(message)}</p>` : `<p class="lead">Full quality, original dates. Nothing goes through the internet.</p>`}
      <div class="choices">
        <button class="choice" id="choose-browse" type="button">
          <span class="choice-icon">${icon("fileSearch", 24)}</span>
-         <span><span class="choice-title">Browse files</span>
-         <span class="choice-text">Open the Files app and pick photos and videos from any folder.</span></span>
-         <span class="choice-chevron">${icon("chevron", 20)}</span>
-       </button>
-       <button class="choice" id="choose-album" type="button">
-         <span class="choice-icon">${icon("folder", 24)}</span>
-         <span><span class="choice-title">Whole album</span>
-         <span class="choice-text">${albumText}</span></span>
+         <span><span class="choice-title">Choose photos and videos</span>
+         <span class="choice-text">A few, or a whole album: open its folder, select all, then name the album.</span></span>
          <span class="choice-chevron">${icon("chevron", 20)}</span>
        </button>
      </div>
@@ -219,14 +205,7 @@ function renderHome(message = ""): void {
      ${homeHint()}`,
   );
 
-  $("#choose-album").addEventListener("click", () => {
-    albumMode = true;
-    (canPickFolder ? pickFolder : pickBrowse).click();
-  });
-  $("#choose-browse").addEventListener("click", () => {
-    albumMode = false;
-    pickBrowse.click();
-  });
+  $("#choose-browse").addEventListener("click", () => pickBrowse.click());
   $("#rename").addEventListener("click", renderRename);
   app.querySelector("#dismiss-tip")?.addEventListener("click", () => {
     localStorage.setItem(HINT_STORE, "1");
@@ -255,7 +234,7 @@ function renderRename(): void {
 
 function onPicked(input: HTMLInputElement): void {
   if (!input.files || input.files.length === 0) return;
-  selection = fromFileList(input.files, input === pickFolder);
+  selection = fromFileList(input.files);
   input.value = "";
   if (selection.items.length === 0) {
     renderHome("There are no photos or videos in that selection.");
@@ -283,16 +262,15 @@ function renderReview(error = ""): void {
      <label class="field">
        <span>Album name</span>
        <input id="album" maxlength="80" autocomplete="off" value="${escape(albumValue)}"
-              placeholder="${albumMode ? "For example: Bali 2026" : "Optional"}" />
+              placeholder="Optional, e.g. Bali 2026" />
      </label>
      <p class="hint" id="album-hint">${folderHint(albumValue)}</p>
-     ${ignored ? `<p class="hint">${plural(ignored, "file", "files")} ${album ? "in this folder" : "you picked"} ${ignored === 1 ? "isn't a photo or video" : "aren't photos or videos"} and will stay on the phone.</p>` : ""}
+     ${ignored ? `<p class="hint">${plural(ignored, "file", "files")} you picked ${ignored === 1 ? "isn't a photo or video" : "aren't photos or videos"} and will stay on the phone.</p>` : ""}
      ${error ? `<p class="error" role="alert">${escape(error)}</p>` : ""}`,
     `<button class="btn primary" id="send" type="button">Send ${plural(items.length, "file", "files")}</button>
      <button class="btn ghost" id="change" type="button">Choose different files</button>`,
   );
   const albumInput = $("#album") as HTMLInputElement;
-  if (albumMode && !albumValue) albumInput.focus();
   albumInput.addEventListener("input", () => {
     $("#album-hint").innerHTML = folderHint(albumInput.value);
   });
@@ -600,7 +578,6 @@ async function boot(): Promise<void> {
   }
 }
 
-pickFolder.addEventListener("change", () => onPicked(pickFolder));
 pickBrowse.addEventListener("change", () => onPicked(pickBrowse));
 window.addEventListener("beforeunload", (event) => {
   if (activeRun) event.preventDefault();
