@@ -78,6 +78,7 @@ Prioritas: **P0** wajib ada di v1 · **P1** sebaiknya ada di v1 · **P2** nanti.
 | F-06 | Daftar HP yang terhubung (nama perangkat, terakhir aktif), dengan opsi **Forget**. | P1 |
 | F-07 | Kalau tidak ada jaringan lokal, tampilkan keadaan "No network" beserta petunjuk. | P0 |
 | F-08 | Panduan Windows Firewall: kalau tidak ada HP yang tersambung dalam 60 detik pertama, tampilkan kartu bantuan "Phone can't connect?". | P1 |
+| F-09 | **Tanpa scan QR:** laptop menampilkan alamat (`172.17.4.105:47820`) dan **kode 6 digit**. Di HP, buka alamat itu lalu ketik kodenya untuk mendapatkan kunci. Kode hanya bisa dipakai sekali, dan diganti otomatis setelah 5x salah. Ada juga tombol untuk meminta kode baru. | P0 |
 
 ### 5.2 Halaman HP
 | ID | Kebutuhan | Prioritas |
@@ -89,6 +90,7 @@ Prioritas: **P0** wajib ada di v1 · **P1** sebaiknya ada di v1 · **P2** nanti.
 | F-14 | Progres total (persen, MB/s, perkiraan sisa waktu) dan progres per file. | P0 |
 | F-15 | Tombol **Cancel** untuk menghentikan kiriman. File yang sudah selesai tetap tersimpan. | P0 |
 | F-16 | Layar selesai: "42 sent · 3 already on laptop · 0 failed", dengan tombol **Send more** dan **Retry failed**. | P0 |
+| F-09b | **Ikon di layar utama HP** (Add to Home Screen) setelah sekali terhubung. Alamat ikon membawa kunci, karena di iPhone ikon layar utama tidak berbagi penyimpanan dengan Safari. | P0 |
 | F-17 | Nama perangkat ("Andi's iPhone") bisa diubah dan disimpan di `localStorage`. Bawaannya "iPhone" / "Android phone". | P1 |
 | F-18 | Peringatan agar layar tetap menyala selama kirim (Wake Lock API kalau tersedia). | P1 |
 | F-19 | Kalau koneksi putus: tandai file yang gagal, coba ulang otomatis 2× dengan jeda, lalu tawarkan **Retry failed**. | P0 |
@@ -118,18 +120,19 @@ Prioritas: **P0** wajib ada di v1 · **P1** sebaiknya ada di v1 · **P2** nanti.
 
 ## 6. API (server lokal)
 
-Semua endpoint `/api/*` wajib membawa header `X-Sendme-Key`. Body JSON memakai UTF-8.
+Semua endpoint `/api/*` wajib membawa header `X-Sendme-Key`, kecuali `/api/pair`. Body JSON memakai UTF-8. Error selalu berbentuk `{ "error": "<kode>", "message": "<kalimat untuk pengguna>" }`.
 
 | Method & path | Fungsi |
 |---|---|
 | `GET /` | Halaman HP (HTML/JS/CSS tertanam di binary) |
+| `POST /api/pair` | Tanpa kunci. Body `{ code, device }` → `{ key, laptopName }`. Kode salah → `403 wrong_code`. |
 | `GET /api/hello` | Cek kunci dan dapatkan info laptop: `{ laptopName, version }`. Juga mendaftarkan perangkat dari header `X-Sendme-Device`. |
-| `POST /api/batches` | Mulai batch. Body: `{ device, album?, files: [{ id, name, relPath?, size, lastModified, type }] }`. Respon: `{ batchId, folder, skip: [id…], freeBytes }`. |
+| `POST /api/batches` | Mulai batch. Body: `{ device, album?, files: [{ id, name, dir?, size, lastModified }]` (`dir` = subfolder di dalam album, tanpa nama file) }`. Respon: `{ batchId, folder, skip: [id…], freeBytes }`. Ruang disk kurang → `507 not_enough_space`. |
 | `PUT /api/batches/{batchId}/files/{id}` | Unggah 1 file. Body berisi byte mentah file (stream). `Content-Length` wajib. Respon: `{ status: "saved" \| "skipped", path }`. |
 | `POST /api/batches/{batchId}/finish` | Tutup batch. Laptop mencatat ringkasan dan mengirim notifikasi. |
 | `DELETE /api/batches/{batchId}` | Batal. File `.sendme-part` yang sedang berjalan dihapus. |
 
-Event dari Rust ke UI desktop: `device:seen`, `batch:started`, `file:progress` (maksimal 10×/detik per file), `file:done`, `file:failed`, `batch:finished`.
+Event dari Rust ke UI desktop (channel `sendme-event`): `device:seen`, `device:paired`, `pair:code-changed`, `batch:started`, `file:progress` (maksimal 10×/detik per file), `file:done`, `file:failed`, `batch:finished`, `batch:cancelled`.
 
 ## 7. Kebutuhan non-fungsional
 
@@ -172,8 +175,8 @@ Dependensi Rust utama: `tauri 2`, `axum`, `tokio`, `tower-http`, `serde`, `qrcod
 
 | Tahap | Isi | Selesai bila |
 |---|---|---|
-| M0 — Fondasi | Scaffold workspace Tauri v2 + React, ikon dari `sendme-logo.svg`, `sendme-core` kosong + test | `npm run tauri dev` membuka jendela kosong berlogo Sendme |
-| M1 — Server inti | axum, kunci, `/api/hello`, batches, upload streaming, sanitasi, dedup, mtime, unit test | Unggah via `curl` tersimpan benar, termasuk file 2 GB dan nama aneh |
+| M0 — Fondasi ✅ | Scaffold workspace Tauri v2 + React, ikon dari `sendme-logo.svg`, `sendme-core` kosong + test | `npm run tauri dev` membuka jendela kosong berlogo Sendme |
+| M1 — Server inti ✅ | axum, kunci, kode 6 digit, `/api/hello`, batches, upload streaming, sanitasi, dedup, mtime, deteksi IP, QR, unit test | Unggah via `curl` tersimpan benar, termasuk file 2 GB dan nama aneh |
 | M2 — Halaman HP | Pilih file, kirim album (Android), fallback iPhone, progres, cancel, retry | Kirim 1 album dari Android dan 50 foto dari iPhone sukses |
 | M3 — UI desktop | QR, status, daftar kiriman langsung, open folder, settings, tema | Semua layar & state di DESIGN.md tampil di light/dark |
 | M4 — Rapi & rilis | Notifikasi, riwayat, bantuan firewall, installer NSIS, README | `Sendme Setup.exe` ter-install dan lulus checklist uji |
@@ -193,4 +196,5 @@ Dependensi Rust utama: `tauri 2`, `axum`, `tokio`, `tower-http`, `serde`, `qrcod
 - Installer: NSIS saja (seperti Kairo) atau NSIS + MSI (seperti Vaulty)?
 - Perlu server MCP (F-37) seperti aplikasi saudaranya?
 - Port default `47820`: oke, atau ada preferensi lain?
+- Folder simpan bawaan `Pictures\Sendme` di laptop ini berada di dalam **OneDrive** (Pictures di-redirect ke OneDrive). Akibatnya setiap foto/video yang diterima ikut diunggah ke cloud. Pakai folder lain sebagai bawaan (misalnya `D:\Sendme`), atau biarkan?
 - Simpan juga file non-foto/video yang ada di folder album (misalnya `.AAE` iPhone atau `.json` dari Google Takeout)? Saat ini direncanakan **dilewati**.

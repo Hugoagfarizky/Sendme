@@ -94,7 +94,7 @@ Values below are established from the logo (`logos/export/sendme-logo.svg`) and 
 ## Layout
 
 **Desktop window:** default 1100 × 720, minimum 900 × 600. Top bar (logo, "Sendme", save-folder chip, settings). Below it, a two-column bento on the glowing canvas with 16 px gaps and 20 px outer padding:
-- **Left column (fixed 340 px):** the navy QR hero card (QR around 220 px on a white tile, caption, address, network chip), then two small stat tiles (today's files, connected phones).
+- **Left column (fixed 340 px):** the navy QR hero card: QR (up to 236 px on a white tile), then a hairline and the no-scan path ("Or type this in your phone's browser", the address in mono, and the 6-digit code at 30 px tabular with a "Show a new code" icon button), with a status line at the bottom. Stat tiles (today's files, connected phones) come later, under the card.
 - **Right column (fluid):** the transfers card, a scrollable list of batches grouped by album. Each batch has a header (album, device, count, size, Open folder) and file rows (thumbnail-free name, size, per-file bar).
 - **Below 1000 px wide:** the stat tiles fold under the QR, but the two columns stay.
 

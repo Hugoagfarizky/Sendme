@@ -1,7 +1,18 @@
 //! Sendme core: everything the LAN receiver does that does not need a window.
-//!
-//! M0 only carries app identity and defaults. The HTTP server, storage,
-//! duplicate handling and path sanitising arrive in M1 (see PRD.md §10).
+//! The HTTP server, storage, duplicate handling, path sanitising and LAN
+//! address discovery live here; the Tauri app only starts it and shows events.
+
+pub mod auth;
+pub mod events;
+pub mod net;
+pub mod qr;
+pub mod sanitize;
+pub mod server;
+pub mod storage;
+
+pub use events::{Event, EventSink, FileStatus};
+pub use net::{lan_addresses, LanAddress};
+pub use server::{router, start, ReceiverConfig, Receiver, RunningServer};
 
 use serde::Serialize;
 

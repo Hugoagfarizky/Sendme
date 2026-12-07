@@ -7,7 +7,7 @@
     <img src="https://img.shields.io/badge/Rust-Core-1D4ED8?style=flat-square&logo=rust&logoColor=white" alt="Rust" />
     <img src="https://img.shields.io/badge/Tauri-v2-1E40AF?style=flat-square&logo=tauri&logoColor=white" alt="Tauri v2" />
     <img src="https://img.shields.io/badge/React-19%20%2B%20TypeScript-0F2A6B?style=flat-square&logo=react&logoColor=white" alt="React + TypeScript" />
-    <img src="https://img.shields.io/badge/Status-M0%20scaffold-93C5FD?style=flat-square" alt="Status: M0 scaffold" />
+    <img src="https://img.shields.io/badge/Status-M1%20receiver-93C5FD?style=flat-square" alt="Status: M1 receiver" />
   </p>
 </div>
 
@@ -16,7 +16,7 @@
 ## How it works
 
 1. Open **Sendme** on your laptop. It shows a QR code.
-2. Scan it with your phone (Android or iPhone). The Sendme page opens in the phone's browser.
+2. Scan it with your phone (Android or iPhone), or type the address shown and enter the 6-digit code. The Sendme page opens in the phone's browser. Add it to your home screen to skip this next time.
 3. Pick photos and videos, or **send a whole album**. Files arrive in `Pictures\Sendme\<Album>` in full quality, with their original dates.
 
 Phone and laptop must be on the same WiFi (or the laptop on the phone's hotspot). Nothing goes through the internet.
@@ -32,7 +32,7 @@ Phone and laptop must be on the same WiFi (or the laptop on the phone's hotspot)
 
 ## Status
 
-**M0 done:** the Tauri app opens with the Sendme mark and an empty receiver screen. The receiver itself comes in M1. See:
+**M1 done:** the laptop side works. Sendme shows a QR code, plus an address and 6-digit code for phones that can't scan, and receives files over WiFi (tested with a 2 GB file and odd file names). The phone page comes in M2. See:
 
 | Document | What's in it |
 |---|---|

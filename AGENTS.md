@@ -15,7 +15,7 @@ Sibling apps by the same owner share stack and brand grammar: `D:\Github\Kairo` 
 
 ## Status
 
-M0 done: Tauri v2 + React shell with the Sendme mark, empty `sendme-core` with tests. Next is M1 (core server). Follow the milestones in PRD §10 in order (M0 → M4). Don't skip ahead to UI polish before the core server is tested.
+M0 and M1 done: the receiver (axum server, key + 6-digit pairing code, batches, streaming uploads, sanitising, duplicates, dates, LAN address, QR) runs inside the Tauri app, and the window shows the QR code, address and code. Next is M2 (phone page). Follow the milestones in PRD §10 in order (M0 → M4). Don't skip ahead to UI polish before the core server is tested.
 
 Toolchain note: Rust is `stable-x86_64-pc-windows-gnu`. `src-tauri/build.rs` carries Vaulty's MinGW manifest fix. Tauri crates are pinned to Vaulty's working set, and Cargo.lock pins `tauri-codegen` at 2.6.3. Don't run a bare `cargo update`.
 
@@ -46,7 +46,7 @@ Keep `sendme-core` free of Tauri so it can be unit-tested and reused (for exampl
 npm install
 npm run tauri dev                      # run the desktop app with hot reload
 cargo test -p sendme-core              # core unit/integration tests
-cargo clippy --workspace -- -D warnings
+cargo clippy --workspace -- -D warnings   # needs `rustup component add clippy`
 npm run typecheck
 npm run tauri build                    # NSIS installer in target/release/bundle
 npx tauri icon logos/export/sendme-logo.svg   # regenerate all app icons
@@ -59,7 +59,7 @@ npx tauri icon logos/export/sendme-logo.svg   # regenerate all app icons
 - Before changing anything in `PRODUCT.md` or the brand mark.
 
 ### Security (non-negotiable)
-- Every `/api/*` route checks the `X-Sendme-Key` header with a constant-time compare. There are no unauthenticated write routes.
+- Every `/api/*` route checks the `X-Sendme-Key` header with a constant-time compare. The only route without it is `POST /api/pair`, which trades the one-time 6-digit code for the key and replaces the code after 5 wrong tries. There are no other unauthenticated routes except the phone page itself.
 - Never build a filesystem path from client input without sanitising it. Strip `..`, separators, Windows-reserved characters and names, and trailing dots and spaces. Then verify the final path is inside the save root (canonicalise and check the prefix). Add a test for every new path input.
 - Write uploads to `*.sendme-part` and rename only after the byte count matches `Content-Length`. Delete the part file on error or cancel.
 - No telemetry and no outbound internet requests. The app talks only to the LAN.

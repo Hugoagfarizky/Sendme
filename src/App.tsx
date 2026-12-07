@@ -1,7 +1,16 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { Inbox, QrCode } from "lucide-react";
+import { listen } from "@tauri-apps/api/event";
+import { Inbox } from "lucide-react";
 import { BrandLogo } from "./components/BrandLogo";
+import { ReceiverCard } from "./components/ReceiverCard";
+import {
+  EVENT_CHANNEL,
+  STATUS_CHANNEL,
+  getReceiverStatus,
+  type ReceiverEvent,
+  type ReceiverStatus,
+} from "./lib/receiver";
 
 interface AppInfo {
   name: string;
@@ -9,15 +18,42 @@ interface AppInfo {
   defaultPort: number;
 }
 
+/** Network changes (switching Wi-Fi) are picked up by re-reading the status. */
+const STATUS_REFRESH_MS = 5000;
+
 export default function App() {
   const [info, setInfo] = useState<AppInfo | null>(null);
+  const [status, setStatus] = useState<ReceiverStatus | null>(null);
+  const [lastDevice, setLastDevice] = useState<string | null>(null);
+
+  const refresh = useCallback(() => {
+    getReceiverStatus()
+      .then(setStatus)
+      // Outside Tauri (plain `npm run dev` in a browser) there is no backend.
+      .catch(() => undefined);
+  }, []);
 
   useEffect(() => {
-    invoke<AppInfo>("app_info")
-      .then(setInfo)
-      // Outside Tauri (plain `npm run dev` in a browser) there is no backend.
-      .catch(() => setInfo(null));
-  }, []);
+    invoke<AppInfo>("app_info").then(setInfo).catch(() => setInfo(null));
+    refresh();
+    const timer = window.setInterval(refresh, STATUS_REFRESH_MS);
+
+    const unlisten = [
+      listen(STATUS_CHANNEL, refresh),
+      listen<ReceiverEvent>(EVENT_CHANNEL, ({ payload }) => {
+        if (payload.type === "pair:code-changed") {
+          setStatus((s) => (s ? { ...s, pairCode: payload.code } : s));
+        } else if (payload.type === "device:seen" || payload.type === "device:paired") {
+          setLastDevice(payload.device);
+        }
+      }),
+    ];
+
+    return () => {
+      window.clearInterval(timer);
+      unlisten.forEach((p) => p.then((stop) => stop()).catch(() => undefined));
+    };
+  }, [refresh]);
 
   return (
     <div className="h-full flex flex-col">
@@ -25,40 +61,12 @@ export default function App() {
         <BrandLogo size={32} />
         <span className="text-[17px] font-semibold tracking-[-0.01em]">Sendme</span>
         {info && (
-          <span className="ml-auto text-xs font-medium text-[var(--text-muted)] tabular">
-            v{info.version}
-          </span>
+          <span className="ml-auto text-xs font-medium text-[var(--text-muted)] tabular">v{info.version}</span>
         )}
       </header>
 
       <main className="flex-1 min-h-0 grid grid-cols-[340px_1fr] gap-4 px-5 pb-5">
-        <section
-          aria-labelledby="scan-heading"
-          className="bento-hero rounded-[28px] p-6 flex flex-col"
-        >
-          <h1 id="scan-heading" className="text-[28px] leading-[1.15] font-semibold tracking-[-0.02em]">
-            Scan to send
-          </h1>
-          <p className="mt-2 text-sm leading-relaxed text-[var(--text-on-hero-muted)]">
-            Point your phone's camera at the code to open Sendme in its browser.
-          </p>
-
-          <div className="mt-6 aspect-square w-full rounded-[20px] bg-white p-5">
-            <div className="h-full w-full rounded-xl border-2 border-dashed border-[#c7d2e4] flex flex-col items-center justify-center gap-3 text-center px-6">
-              <QrCode size={40} strokeWidth={1.5} className="text-[#7d8aa3]" aria-hidden="true" />
-              <p className="text-sm font-medium text-[#3d4a63]">Receiver isn't running yet</p>
-              <p className="text-xs leading-snug text-[#5b6780]">
-                The QR code appears here once the receiver is built.
-              </p>
-            </div>
-          </div>
-
-          <div className="mt-auto pt-5 flex items-center gap-2 text-xs font-medium text-[var(--text-on-hero-muted)]">
-            <span className="h-2 w-2 rounded-full bg-[var(--hero-warning-dot)]" aria-hidden="true" />
-            <span>Receiver off</span>
-            {info && <span className="ml-auto tabular">Port {info.defaultPort}</span>}
-          </div>
-        </section>
+        <ReceiverCard status={status} lastDevice={lastDevice} />
 
         <section aria-labelledby="transfers-heading" className="bento-card rounded-[24px] flex flex-col min-h-0">
           <div className="px-6 pt-6 pb-3">
@@ -75,6 +83,11 @@ export default function App() {
             <p className="mt-1.5 max-w-[42ch] text-sm leading-relaxed text-[var(--text-secondary)]">
               Photos, videos and albums you send from your phone will show up here, grouped by album.
             </p>
+            {status && (
+              <p className="mt-4 text-xs text-[var(--text-muted)]">
+                Saving to <span className="font-address select-text">{status.saveRoot}</span>
+              </p>
+            )}
           </div>
         </section>
       </main>

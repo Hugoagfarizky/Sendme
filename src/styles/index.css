@@ -26,6 +26,7 @@
   /* Status dots drawn on the navy hero (light-theme status colours sink into navy) */
   --hero-warning-dot: #fbbf24;
   --hero-saved-dot: #34d399;
+  --hero-failed-dot: #f87171;
 
   --text-primary: light-dark(#111725, #eef2f8);
   --text-secondary: light-dark(#586174, #a0a9ba);
@@ -112,6 +113,20 @@ body {
   background: var(--surface-hero);
   color: var(--text-on-hero);
   box-shadow: var(--shadow-float);
+}
+
+/* Signature moment: a phone connected. One soft blade-blue ring, then rest. */
+.connect-pulse {
+  animation: connect-pulse 1.2s cubic-bezier(0.16, 1, 0.3, 1) 1;
+}
+
+@keyframes connect-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(147, 197, 253, 0.75);
+  }
+  100% {
+    box-shadow: 0 0 0 18px rgba(147, 197, 253, 0);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
