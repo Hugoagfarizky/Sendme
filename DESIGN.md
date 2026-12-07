@@ -45,6 +45,7 @@ Values below are established from the logo (`logos/export/sendme-logo.svg`) and 
 | `--text-on-hero` | `#F3F7FF` | `#F3F7FF` |
 | `--text-on-hero-muted` | `#A9C3F5` | `#8FA9DB` |
 | `--qr-tile` | `#FFFFFF` | `#FFFFFF` (the QR stays dark-on-white in both themes so every phone camera reads it) |
+| `--hero-warning-dot` / `--hero-saved-dot` | `#FBBF24` / `#34D399` | same (status dots on the navy hero: the light-theme status colours sink into navy) |
 
 ### Neutral (cool-tinted, transposed from Kairo's warm neutrals)
 | Token | Light | Dark |
@@ -57,7 +58,7 @@ Values below are established from the logo (`logos/export/sendme-logo.svg`) and 
 | `--surface-tile` / `-hover` | `#E4E8F0` / `#D8DEE9` | `#252B38` / `#2E3544` |
 | `--text-primary` | `#111725` | `#EEF2F8` |
 | `--text-secondary` | `#586174` | `#A0A9BA` |
-| `--text-muted` | `#808A9C` | `#737D8F` |
+| `--text-muted` | `#6B7588` | `#8A94A6` |
 | `--border-subtle` / `-strong` | `rgba(17,23,37,.07)` / `.16` | `rgba(255,255,255,.08)` / `.16` |
 
 ### Status

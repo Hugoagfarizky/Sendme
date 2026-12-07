@@ -1,0 +1,124 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light dark;
+
+  /*
+   * Sendme tokens (DESIGN.md). Same grammar as Kairo's Amber Bento with the
+   * Ribbon S navy in amber's place; neutrals lean cool to sit with it.
+   */
+  --canvas-bg: light-dark(#e8ebf1, #0e1117);
+  --canvas-glow-1: light-dark(rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.04));
+  --canvas-glow-2: light-dark(rgba(29, 78, 216, 0.1), rgba(0, 0, 0, 0.45));
+
+  --surface-card: light-dark(#ffffff, #171b24);
+  --surface-subtle: light-dark(#f2f4f8, #1f2430);
+  --surface-tile: light-dark(#e4e8f0, #252b38);
+  --surface-tile-hover: light-dark(#d8dee9, #2e3544);
+
+  /* The one navy field: the QR doorway card */
+  --surface-hero: light-dark(#0f2a6b, #0d1a3a);
+  --surface-hero-elevated: light-dark(#163680, #15244b);
+  --text-on-hero: #f3f7ff;
+  --text-on-hero-muted: light-dark(#a9c3f5, #8fa9db);
+  --brand-blade-1: #bfdbfe;
+  --brand-blade-2: #93c5fd;
+  /* Status dots drawn on the navy hero (light-theme status colours sink into navy) */
+  --hero-warning-dot: #fbbf24;
+  --hero-saved-dot: #34d399;
+
+  --text-primary: light-dark(#111725, #eef2f8);
+  --text-secondary: light-dark(#586174, #a0a9ba);
+  --text-muted: light-dark(#6b7588, #8a94a6);
+
+  --accent-solid: light-dark(#1d4ed8, #60a5fa);
+  --accent-solid-hover: light-dark(#1e40af, #93c5fd);
+  --accent-solid-text: light-dark(#ffffff, #0a1a3f);
+
+  --status-saved: light-dark(#059669, #34d399);
+  --status-warning: light-dark(#b45309, #fbbf24);
+  --status-failed: light-dark(#dc2626, #f87171);
+
+  --border-subtle: light-dark(rgba(17, 23, 37, 0.07), rgba(255, 255, 255, 0.08));
+  --border-strong: light-dark(rgba(17, 23, 37, 0.16), rgba(255, 255, 255, 0.16));
+
+  --shadow-card: light-dark(
+    0 10px 30px -16px rgba(15, 42, 107, 0.14),
+    0 12px 32px -14px rgba(0, 0, 0, 0.55)
+  );
+  --shadow-float: light-dark(
+    0 16px 36px -18px rgba(15, 42, 107, 0.18),
+    0 18px 40px -16px rgba(0, 0, 0, 0.65)
+  );
+
+  --scrollbar-thumb: light-dark(#6b7588, #737d8f);
+  --scrollbar-track: light-dark(#e8ebf1, #0e1117);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, sans-serif;
+  background-color: var(--canvas-bg);
+  background-image:
+    radial-gradient(ellipse 65% 55% at 22% 10%, var(--canvas-glow-1), transparent 70%),
+    radial-gradient(ellipse 55% 50% at 75% 88%, var(--canvas-glow-2), transparent 72%);
+  color: var(--text-primary);
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+  user-select: none;
+}
+
+::selection {
+  background: var(--brand-blade-2);
+  color: #0a1a3f;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-solid);
+  outline-offset: 2px;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.font-address {
+  font-family: "Cascadia Code", Consolas, monospace;
+}
+
+.sendme-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+.bento-card {
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-card);
+}
+
+.bento-hero {
+  background: var(--surface-hero);
+  color: var(--text-on-hero);
+  box-shadow: var(--shadow-float);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

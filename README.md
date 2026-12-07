@@ -7,7 +7,7 @@
     <img src="https://img.shields.io/badge/Rust-Core-1D4ED8?style=flat-square&logo=rust&logoColor=white" alt="Rust" />
     <img src="https://img.shields.io/badge/Tauri-v2-1E40AF?style=flat-square&logo=tauri&logoColor=white" alt="Tauri v2" />
     <img src="https://img.shields.io/badge/React-19%20%2B%20TypeScript-0F2A6B?style=flat-square&logo=react&logoColor=white" alt="React + TypeScript" />
-    <img src="https://img.shields.io/badge/Status-Planning-93C5FD?style=flat-square" alt="Status: planning" />
+    <img src="https://img.shields.io/badge/Status-M0%20scaffold-93C5FD?style=flat-square" alt="Status: M0 scaffold" />
   </p>
 </div>
 
@@ -32,7 +32,7 @@ Phone and laptop must be on the same WiFi (or the laptop on the phone's hotspot)
 
 ## Status
 
-Planning. No code yet. See:
+**M0 done:** the Tauri app opens with the Sendme mark and an empty receiver screen. The receiver itself comes in M1. See:
 
 | Document | What's in it |
 |---|---|
@@ -40,6 +40,17 @@ Planning. No code yet. See:
 | [PRODUCT.md](PRODUCT.md) | Users, purpose, principles and constraints |
 | [DESIGN.md](DESIGN.md) | Visual system: the blue member of the Kairo · Vaulty · Nexo family |
 | [AGENTS.md](AGENTS.md) | Guide for AI coding agents working on this repo |
+
+## Development
+
+```powershell
+npm install
+npm run tauri dev              # run the app
+cargo test -p sendme-core      # core tests
+npm run tauri build            # Windows installer
+```
+
+Needs Rust (stable) and Node.js 20+.
 
 ## Stack
 

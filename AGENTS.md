@@ -15,7 +15,9 @@ Sibling apps by the same owner share stack and brand grammar: `D:\Github\Kairo` 
 
 ## Status
 
-Planning stage. No code has been written yet. Follow the milestones in PRD §10 in order (M0 → M4). Don't skip ahead to UI polish before the core server is tested.
+M0 done: Tauri v2 + React shell with the Sendme mark, empty `sendme-core` with tests. Next is M1 (core server). Follow the milestones in PRD §10 in order (M0 → M4). Don't skip ahead to UI polish before the core server is tested.
+
+Toolchain note: Rust is `stable-x86_64-pc-windows-gnu`. `src-tauri/build.rs` carries Vaulty's MinGW manifest fix. Tauri crates are pinned to Vaulty's working set, and Cargo.lock pins `tauri-codegen` at 2.6.3. Don't run a bare `cargo update`.
 
 ## Stack
 
