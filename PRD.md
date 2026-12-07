@@ -177,7 +177,7 @@ Dependensi Rust utama: `tauri 2`, `axum`, `tokio`, `tower-http`, `serde`, `qrcod
 |---|---|---|
 | M0 — Fondasi ✅ | Scaffold workspace Tauri v2 + React, ikon dari `sendme-logo.svg`, `sendme-core` kosong + test | `npm run tauri dev` membuka jendela kosong berlogo Sendme |
 | M1 — Server inti ✅ | axum, kunci, kode 6 digit, `/api/hello`, batches, upload streaming, sanitasi, dedup, mtime, deteksi IP, QR, unit test | Unggah via `curl` tersimpan benar, termasuk file 2 GB dan nama aneh |
-| M2 — Halaman HP ✅ (kode; uji di HP asli belum) | Pilih file, kirim album (Android), fallback iPhone, progres, cancel, retry. Jumlah file yang dilewati (sudah ada) ditampilkan saat/sesudah kirim, bukan sebelumnya | Kirim 1 album dari Android dan 50 foto dari iPhone sukses |
+| M2 — Halaman HP ✅ (Android teruji: 6 album, 259 file; iPhone belum) | Pilih file, kirim album (Android), fallback iPhone, progres, cancel, retry. Jumlah file yang dilewati (sudah ada) ditampilkan saat/sesudah kirim, bukan sebelumnya | Kirim 1 album dari Android dan 50 foto dari iPhone sukses |
 | M3 — UI desktop | QR, status, daftar kiriman langsung, open folder, settings, tema | Semua layar & state di DESIGN.md tampil di light/dark |
 | M4 — Rapi & rilis | Notifikasi, riwayat, bantuan firewall, installer NSIS, README | `Sendme Setup.exe` ter-install dan lulus checklist uji |
 
