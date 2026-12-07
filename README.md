@@ -7,7 +7,7 @@
     <img src="https://img.shields.io/badge/Rust-Core-1D4ED8?style=flat-square&logo=rust&logoColor=white" alt="Rust" />
     <img src="https://img.shields.io/badge/Tauri-v2-1E40AF?style=flat-square&logo=tauri&logoColor=white" alt="Tauri v2" />
     <img src="https://img.shields.io/badge/React-19%20%2B%20TypeScript-0F2A6B?style=flat-square&logo=react&logoColor=white" alt="React + TypeScript" />
-    <img src="https://img.shields.io/badge/Status-M3%20desktop%20UI-93C5FD?style=flat-square" alt="Status: M3 desktop UI" />
+    <img src="https://img.shields.io/badge/Status-v0.1%20(M4)-93C5FD?style=flat-square" alt="Status: v0.1, M4 done" />
   </p>
 </div>
 
@@ -21,7 +21,7 @@
 
 Phone and laptop must be on the same WiFi (or the laptop on the phone's hotspot). Nothing goes through the internet.
 
-## Planned features
+## Features
 
 - **No phone app.** Works in Android Chrome and iPhone Safari.
 - **Whole albums.** Open the album's folder, select all, and name it. It becomes one folder on the laptop.
@@ -29,10 +29,12 @@ Phone and laptop must be on the same WiFi (or the laptop on the phone's hotspot)
 - **Private on shared WiFi.** Only phones that scanned your QR code can send.
 - **No duplicates.** Re-sending an album skips files that are already on the laptop.
 - **Two phones at once**, with live progress on both the phone and the laptop.
+- **History and notifications.** The last 50 albums stay listed after a restart, and Windows tells you when an album lands while Sendme is in the background.
+- **Help when the phone can't connect.** Sendme checks the usual causes with you and can add its own Windows Firewall rule.
 
 ## Status
 
-**M3 done:** send from the phone page (scan the QR code, or type the address and 6-digit code) and watch each album arrive in the laptop window, with live progress, failed files named, and an Open folder button. Settings let you pick the save folder and the theme. Notifications, saved history and the installer come in M4. See:
+**v0.1 (M4 done):** the phone page, the laptop window with live transfers, saved history, notifications, firewall help, and a Windows installer. Tested end to end on Android; the iPhone check is still to run. See:
 
 | Document | What's in it |
 |---|---|
@@ -47,7 +49,7 @@ Phone and laptop must be on the same WiFi (or the laptop on the phone's hotspot)
 npm install
 npm run tauri dev              # run the app
 cargo test -p sendme-core      # core tests
-npm run tauri build            # Windows installer
+npm run tauri build            # Windows installer (target/release/bundle/nsis)
 ```
 
 Needs Rust (stable) and Node.js 20+.

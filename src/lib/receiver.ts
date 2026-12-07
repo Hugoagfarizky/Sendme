@@ -84,3 +84,35 @@ export function openFolder(path: string): Promise<void> {
 export function applyThemeToPage(theme: Theme): void {
   document.documentElement.style.colorScheme = theme === "system" ? "light dark" : theme;
 }
+
+/** A finished album, kept across restarts (history.json). */
+export interface HistoryEntry {
+  id: string;
+  device: string;
+  folder: string;
+  dir: string;
+  fileCount: number;
+  totalBytes: number;
+  saved: number;
+  skipped: number;
+  failed: number;
+  cancelled: boolean;
+  finishedAt: number;
+}
+
+export function getHistory(): Promise<HistoryEntry[]> {
+  return invoke<HistoryEntry[]>("get_history");
+}
+
+export function clearHistory(): Promise<void> {
+  return invoke<void>("clear_history");
+}
+
+/** Adds a Windows Firewall rule through a UAC prompt. */
+export function allowInFirewall(): Promise<"added" | "alreadyAllowed"> {
+  return invoke<"added" | "alreadyAllowed">("allow_in_firewall");
+}
+
+export function openWifiSettings(): Promise<void> {
+  return invoke<void>("open_wifi_settings");
+}

@@ -15,6 +15,7 @@ interface SettingsPanelProps {
   version: string | null;
   onChange: (settings: Settings) => void;
   onClose: () => void;
+  onHelp: () => void;
 }
 
 const THEMES: { value: Theme; label: string; icon: typeof Sun }[] = [
@@ -24,7 +25,7 @@ const THEMES: { value: Theme; label: string; icon: typeof Sun }[] = [
 ];
 
 /** Settings, anchored under the gear button. Escape or a click outside closes it. */
-export function SettingsPanel({ settings, version, onChange, onClose }: SettingsPanelProps) {
+export function SettingsPanel({ settings, version, onChange, onClose, onHelp }: SettingsPanelProps) {
   const panel = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -148,10 +149,20 @@ export function SettingsPanel({ settings, version, onChange, onClose }: Settings
         </p>
       )}
 
-      <p className="mt-6 pt-4 border-t border-[var(--border-subtle)] text-xs text-[var(--text-muted)] tabular">
-        Receiving on port {settings.port}
-        {version ? ` · Sendme ${version}` : ""}
-      </p>
+      <div className="mt-6 pt-4 border-t border-[var(--border-subtle)] flex items-center gap-3 text-xs">
+        <span className="text-[var(--text-muted)] tabular">
+          Receiving on port {settings.port}
+          {version ? ` · Sendme ${version}` : ""}
+        </span>
+        <button
+          type="button"
+          data-help-toggle
+          onClick={onHelp}
+          className="ml-auto font-semibold text-[var(--accent-solid)] underline-offset-4 hover:underline"
+        >
+          Phone can't connect?
+        </button>
+      </div>
     </div>
   );
 }

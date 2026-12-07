@@ -1,12 +1,16 @@
+mod firewall;
+mod history;
 mod settings;
 
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-use sendme_core::{EventSink, LanAddress, Receiver, ReceiverConfig, RunningServer};
+use history::{History, HistoryEntry};
+use sendme_core::{Event, EventSink, LanAddress, Receiver, ReceiverConfig, RunningServer};
 use serde::Serialize;
 use settings::{Settings, Theme};
 use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
+use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_opener::OpenerExt;
 
 /// Event channel the window listens on; payloads are `sendme_core::Event`.
@@ -21,6 +25,7 @@ struct AppState {
     error: Mutex<Option<String>>,
     settings: Mutex<Settings>,
     settings_file: PathBuf,
+    history: Mutex<History>,
 }
 
 impl AppState {
@@ -142,6 +147,73 @@ fn open_folder(app: AppHandle, state: tauri::State<'_, AppState>, path: String) 
         .map_err(|err| format!("Couldn't open the folder ({err})."))
 }
 
+#[tauri::command]
+fn get_history(state: tauri::State<'_, AppState>) -> Vec<HistoryEntry> {
+    state.history.lock().expect("history lock").entries().to_vec()
+}
+
+#[tauri::command]
+fn clear_history(state: tauri::State<'_, AppState>) -> Result<(), String> {
+    state
+        .history
+        .lock()
+        .expect("history lock")
+        .clear()
+        .map_err(|err| format!("Couldn't clear the list ({err})."))
+}
+
+/// Ask Windows (with a UAC prompt) to let phones reach Sendme on private networks.
+#[tauri::command]
+async fn allow_in_firewall() -> Result<firewall::Outcome, String> {
+    tauri::async_runtime::spawn_blocking(firewall::allow_sendme)
+        .await
+        .map_err(|err| err.to_string())?
+}
+
+#[tauri::command]
+fn open_wifi_settings(app: AppHandle) -> Result<(), String> {
+    app.opener()
+        .open_url("ms-settings:network-wifi", None::<&str>)
+        .map_err(|err| format!("Couldn't open Wi-Fi settings ({err})."))
+}
+
+/// Keep the history and tell the user when an album has landed.
+fn after_event(app: &AppHandle, event: &Event) {
+    let Some(state) = app.try_state::<AppState>() else { return };
+    let ended = state.history.lock().expect("history lock").observe(event);
+    let Some(entry) = ended else { return };
+
+    // The window already shows it; only interrupt when the person is elsewhere.
+    let focused = app
+        .get_webview_window("main")
+        .and_then(|w| w.is_focused().ok())
+        .unwrap_or(false);
+    if focused {
+        return;
+    }
+    let (title, body) = notification_text(&entry);
+    let _ = app.notification().builder().title(title).body(body).show();
+}
+
+fn notification_text(entry: &HistoryEntry) -> (String, String) {
+    let files = |n: usize| if n == 1 { "1 file".to_string() } else { format!("{n} files") };
+    if entry.cancelled {
+        return (
+            "Transfer stopped".into(),
+            format!("{} saved to {} before {} cancelled.", files(entry.saved), entry.folder, entry.device),
+        );
+    }
+    let mut body = format!("{} from {} saved to {}.", files(entry.saved), entry.device, entry.folder);
+    if entry.skipped > 0 {
+        body.push_str(&format!(" {} already there.", entry.skipped));
+    }
+    if entry.failed > 0 {
+        body.push_str(&format!(" {} failed.", entry.failed));
+        return ("Album saved with errors".into(), body);
+    }
+    ("Album saved".into(), body)
+}
+
 fn apply_theme(window: &WebviewWindow, theme: Theme) {
     let native = match theme {
         Theme::System => None,
@@ -183,6 +255,7 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_notification::init())
         .setup(|app| {
             let config_dir = app.path().app_config_dir()?;
             let pictures = app.path().picture_dir().unwrap_or_else(|_| config_dir.clone());
@@ -193,9 +266,12 @@ pub fn run() {
                 apply_theme(&window, settings.theme);
             }
 
+            let history = History::load(config_dir.join("history.json"));
+
             let handle = app.handle().clone();
             let sink: EventSink = Arc::new(move |event| {
                 let _ = handle.emit(EVENT_CHANNEL, &event);
+                after_event(&handle, &event);
             });
             let receiver = Receiver::new(
                 ReceiverConfig {
@@ -212,6 +288,7 @@ pub fn run() {
                 error: Mutex::new(None),
                 settings: Mutex::new(settings),
                 settings_file,
+                history: Mutex::new(history),
             });
             start_receiver(app.handle(), port);
             Ok(())
@@ -223,7 +300,11 @@ pub fn run() {
             get_settings,
             set_save_root,
             set_theme,
-            open_folder
+            open_folder,
+            get_history,
+            clear_history,
+            allow_in_firewall,
+            open_wifi_settings
         ])
         .run(tauri::generate_context!())
         .expect("error while running Sendme");

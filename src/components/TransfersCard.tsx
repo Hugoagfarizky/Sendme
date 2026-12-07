@@ -3,6 +3,7 @@ import { ChevronDown, CircleAlert, FolderOpen, Inbox } from "lucide-react";
 import { openFolder } from "../lib/receiver";
 import {
   formatBytes,
+  formatWhen,
   isClearable,
   plural,
   summarise,
@@ -133,6 +134,12 @@ function BatchItem({ batch, summary }: { batch: Batch; summary: BatchSummary }) 
             <span className="tabular">
               {settled ? formatBytes(batch.totalBytes) : `${formatBytes(summary.doneBytes)} of ${formatBytes(batch.totalBytes)}`}
             </span>
+            {settled && batch.finishedAt && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="tabular">{formatWhen(batch.finishedAt)}</span>
+              </>
+            )}
           </p>
         </div>
         <button

@@ -4,7 +4,7 @@
 
 | | |
 |---|---|
-| Status | Draft v1 — perencanaan, belum ada kode |
+| Status | v0.1 — M0–M4 selesai (uji iPhone belum) |
 | Tanggal | 8 Desember 2026 |
 | Platform | Windows 10/11 (desktop) · Android Chrome & iPhone Safari (sisi HP, lewat browser) |
 | Stack | Rust + Tauri v2, React 19 + TypeScript + Tailwind CSS 4 (sama seperti Kairo & Vaulty) |
@@ -77,7 +77,7 @@ Prioritas: **P0** wajib ada di v1 · **P1** sebaiknya ada di v1 · **P2** nanti.
 | F-05 | Tombol **Reset code** membuat kunci baru, sehingga semua HP lama harus scan ulang. | P1 |
 | F-06 | Daftar HP yang terhubung (nama perangkat, terakhir aktif), dengan opsi **Forget**. | P1 |
 | F-07 | Kalau tidak ada jaringan lokal, tampilkan keadaan "No network" beserta petunjuk. | P0 |
-| F-08 | Panduan Windows Firewall: kalau tidak ada HP yang tersambung dalam 60 detik pertama, tampilkan kartu bantuan "Phone can't connect?". | P1 |
+| F-08 | Panduan "Phone can't connect?": muncul sendiri kalau tidak ada HP yang tersambung dalam 60 detik pertama, dan bisa dibuka kapan saja dari tautan di kartu QR atau Settings. Isinya 4 langkah: WiFi yang sama (menampilkan adapter & IP laptop), tombol **Allow Sendme in Firewall** (menambah aturan masuk untuk exe Sendme di profil Private/Domain lewat UAC), tombol **Open Wi-Fi settings** untuk mengubah jaringan ke Private, dan tips WiFi tamu/publik. | P1 |
 | F-09 | **Tanpa scan QR:** laptop menampilkan alamat (`172.17.4.105:47820`) dan **kode 6 digit**. Di HP, buka alamat itu lalu ketik kodenya untuk mendapatkan kunci. Kode hanya bisa dipakai sekali, dan diganti otomatis setelah 5x salah. Ada juga tombol untuk meminta kode baru. | P0 |
 
 ### 5.2 Halaman HP
@@ -111,8 +111,8 @@ Prioritas: **P0** wajib ada di v1 · **P1** sebaiknya ada di v1 · **P2** nanti.
 |---|---|---|
 | F-30 | Layar utama: kartu QR, status server, daftar kiriman (dikelompokkan per batch/album) dengan progres langsung. | P0 |
 | F-31 | Klik batch yang selesai → **Open folder** di Explorer. | P0 |
-| F-32 | Notifikasi Windows saat batch selesai ("42 photos from iPhone saved to Bali 2026"). | P1 |
-| F-33 | Riwayat 50 batch terakhir disimpan lokal (JSON di `%APPDATA%\Sendme`). | P1 |
+| F-32 | Notifikasi Windows saat batch selesai, dihentikan, atau gagal sebagian ("Album saved" · "42 files from Samsung saved to Bali 2026."). Hanya muncul kalau jendela Sendme sedang tidak aktif. | P1 |
+| F-33 | Riwayat 50 batch terakhir disimpan lokal (`history.json` di `%APPDATA%\com.sendme.app`), tampil di daftar Transfers setelah aplikasi dibuka lagi. **Clear finished** juga menghapus riwayat. | P1 |
 | F-34 | Settings: folder simpan, port, adapter jaringan, reset code, tema (System/Light/Dark), jalan saat Windows mulai. | P1 (tema & folder P0) |
 | F-35 | Hanya boleh ada 1 instance (`tauri-plugin-single-instance`). | P0 |
 | F-36 | Ikon tray dengan status menerima. Menutup jendela tidak mematikan server kalau opsi "Keep running in tray" aktif. | P2 |
@@ -179,7 +179,7 @@ Dependensi Rust utama: `tauri 2`, `axum`, `tokio`, `tower-http`, `serde`, `qrcod
 | M1 — Server inti ✅ | axum, kunci, kode 6 digit, `/api/hello`, batches, upload streaming, sanitasi, dedup, mtime, deteksi IP, QR, unit test | Unggah via `curl` tersimpan benar, termasuk file 2 GB dan nama aneh |
 | M2 — Halaman HP ✅ (Android teruji: 6 album, 259 file; iPhone belum) | Pilih file, kirim album (Android), fallback iPhone, progres, cancel, retry. Jumlah file yang dilewati (sudah ada) ditampilkan saat/sesudah kirim, bukan sebelumnya | Kirim 1 album dari Android dan 50 foto dari iPhone sukses |
 | M3 — UI desktop ✅ | QR, status, daftar kiriman langsung, open folder, settings, tema. Settings M3 berisi folder simpan dan tema; port, adapter jaringan dan jalan saat Windows mulai (F-34, P1) belum. Daftar kiriman hanya selama aplikasi terbuka; riwayat tersimpan (F-33) di M4 | Semua layar & state di DESIGN.md tampil di light/dark |
-| M4 — Rapi & rilis | Notifikasi, riwayat, bantuan firewall, installer NSIS, README | `Sendme Setup.exe` ter-install dan lulus checklist uji |
+| M4 — Rapi & rilis ✅ | Notifikasi, riwayat, bantuan firewall, installer NSIS, README | `Sendme Setup.exe` ter-install dan lulus checklist uji |
 
 ## 11. Kriteria uji (acceptance)
 
@@ -193,7 +193,7 @@ Dependensi Rust utama: `tauri 2`, `axum`, `tokio`, `tower-http`, `serde`, `qrcod
 
 ## 12. Pertanyaan terbuka
 
-- Installer: NSIS saja (seperti Kairo) atau NSIS + MSI (seperti Vaulty)?
+- Installer: M4 memakai NSIS saja (seperti Kairo). Perlu MSI juga (seperti Vaulty)?
 - Perlu server MCP (F-37) seperti aplikasi saudaranya?
 - Port default `47820`: oke, atau ada preferensi lain?
 - Folder simpan bawaan `Pictures\Sendme` di laptop ini berada di dalam **OneDrive** (Pictures di-redirect ke OneDrive). Akibatnya setiap foto/video yang diterima ikut diunggah ke cloud. Pakai folder lain sebagai bawaan (misalnya `D:\Sendme`), atau biarkan?

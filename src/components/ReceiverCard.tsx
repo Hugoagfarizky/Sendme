@@ -1,15 +1,18 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { RefreshCw, WifiOff, TriangleAlert, LoaderCircle } from "lucide-react";
+import { CircleHelp, RefreshCw, WifiOff, TriangleAlert, LoaderCircle } from "lucide-react";
 import { formatPairCode, newPairCode, type ReceiverStatus } from "../lib/receiver";
 
 interface ReceiverCardProps {
   status: ReceiverStatus | null;
   /** Name of the phone that connected most recently in this session. */
   lastDevice: string | null;
+  /** Offer connection help (no phone has connected for a while). */
+  showHelp: boolean;
+  onHelp: () => void;
 }
 
 /** The navy doorway card: QR code, or the address and 6-digit code to type. */
-export function ReceiverCard({ status, lastDevice }: ReceiverCardProps) {
+export function ReceiverCard({ status, lastDevice, showHelp, onHelp }: ReceiverCardProps) {
   const [pulseKey, setPulseKey] = useState(0);
   const previousDevice = useRef<string | null>(null);
 
@@ -64,6 +67,18 @@ export function ReceiverCard({ status, lastDevice }: ReceiverCardProps) {
             </button>
           </div>
         </div>
+      )}
+
+      {showHelp && (
+        <button
+          type="button"
+          data-help-toggle
+          onClick={onHelp}
+          className="mt-5 -mx-1 px-1 self-start inline-flex items-center gap-1.5 rounded-md text-xs font-semibold text-[var(--text-on-hero)] underline decoration-[var(--text-on-hero-muted)] underline-offset-4 hover:decoration-[var(--text-on-hero)]"
+        >
+          <CircleHelp size={15} strokeWidth={1.75} aria-hidden="true" />
+          Phone can't connect?
+        </button>
       )}
 
       <StatusLine status={status} />

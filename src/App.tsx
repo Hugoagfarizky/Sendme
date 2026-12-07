@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { FolderOpen, Settings as SettingsIcon } from "lucide-react";
 import { BrandLogo } from "./components/BrandLogo";
+import { HelpPanel } from "./components/HelpPanel";
 import { ReceiverCard } from "./components/ReceiverCard";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { TransfersCard } from "./components/TransfersCard";
@@ -10,6 +11,8 @@ import {
   EVENT_CHANNEL,
   STATUS_CHANNEL,
   applyThemeToPage,
+  clearHistory,
+  getHistory,
   getReceiverStatus,
   getSettings,
   openFolder,
@@ -17,7 +20,7 @@ import {
   type ReceiverStatus,
   type Settings,
 } from "./lib/receiver";
-import { isClearable, reduceBatches, type Batch } from "./lib/transfers";
+import { fromHistory, isClearable, reduceBatches, type Batch } from "./lib/transfers";
 
 interface AppInfo {
   name: string;
@@ -27,6 +30,8 @@ interface AppInfo {
 
 /** Network changes (switching Wi-Fi) are picked up by re-reading the status. */
 const STATUS_REFRESH_MS = 5000;
+/** No phone after this long: offer "Phone can't connect?" (PRD F-08). */
+const HELP_AFTER_MS = 60_000;
 
 export default function App() {
   const [info, setInfo] = useState<AppInfo | null>(null);
@@ -36,6 +41,8 @@ export default function App() {
   const [lastDevice, setLastDevice] = useState<string | null>(null);
   const [batches, setBatches] = useState<Batch[]>([]);
   const [now, setNow] = useState(() => Date.now());
+  const [openedAt] = useState(() => Date.now());
+  const [helpOpen, setHelpOpen] = useState(false);
 
   const refresh = useCallback(() => {
     getReceiverStatus()
@@ -51,6 +58,14 @@ export default function App() {
         setSettings(loaded);
         applyThemeToPage(loaded.theme);
       })
+      .catch(() => undefined);
+    getHistory()
+      .then((entries) =>
+        setBatches((current) => {
+          const known = new Set(current.map((b) => b.id));
+          return [...current, ...entries.filter((e) => !known.has(e.id)).map(fromHistory)];
+        }),
+      )
       .catch(() => undefined);
     refresh();
     const statusTimer = window.setInterval(refresh, STATUS_REFRESH_MS);
@@ -79,6 +94,12 @@ export default function App() {
   }, [refresh]);
 
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
+  const closeHelp = useCallback(() => setHelpOpen(false), []);
+  const openHelp = useCallback(() => {
+    setSettingsOpen(false);
+    setHelpOpen((open) => !open);
+  }, []);
+  const showHelp = helpOpen || (!lastDevice && now - openedAt > HELP_AFTER_MS);
   const saveRoot = settings?.saveRoot ?? status?.saveRoot ?? null;
 
   return (
@@ -102,7 +123,10 @@ export default function App() {
           <button
             type="button"
             data-settings-toggle
-            onClick={() => setSettingsOpen((o) => !o)}
+            onClick={() => {
+              setHelpOpen(false);
+              setSettingsOpen((o) => !o);
+            }}
             aria-expanded={settingsOpen}
             aria-label="Settings"
             title="Settings"
@@ -126,16 +150,22 @@ export default function App() {
             refresh();
           }}
           onClose={closeSettings}
+          onHelp={openHelp}
         />
       )}
 
+      {helpOpen && <HelpPanel status={status} onClose={closeHelp} />}
+
       <main className="flex-1 min-h-0 grid grid-cols-[340px_1fr] gap-4 px-5 pb-5">
-        <ReceiverCard status={status} lastDevice={lastDevice} />
+        <ReceiverCard status={status} lastDevice={lastDevice} showHelp={showHelp} onHelp={openHelp} />
         <TransfersCard
           batches={batches}
           now={now}
           saveRoot={saveRoot}
-          onClearFinished={() => setBatches((current) => current.filter((b) => !isClearable(b, Date.now())))}
+          onClearFinished={() => {
+            setBatches((current) => current.filter((b) => !isClearable(b, Date.now())));
+            void clearHistory().catch(() => undefined);
+          }}
         />
       </main>
     </div>

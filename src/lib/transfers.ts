@@ -1,6 +1,6 @@
 // Turning receiver events into the batches the Transfers card shows.
 
-import type { ReceiverEvent } from "./receiver";
+import type { HistoryEntry, ReceiverEvent } from "./receiver";
 
 export type FileStatus = "receiving" | "saved" | "skipped" | "failed";
 
@@ -32,6 +32,30 @@ export interface Batch {
   lastEventAt: number;
   finished: boolean;
   cancelled: boolean;
+  finishedAt?: number;
+  /** Final counts for batches loaded from history, which have no file rows. */
+  counts?: { saved: number; skipped: number; failed: number };
+}
+
+export function fromHistory(entry: HistoryEntry): Batch {
+  return {
+    id: entry.id,
+    device: entry.device,
+    folder: entry.folder,
+    dir: entry.dir,
+    fileCount: entry.fileCount,
+    totalBytes: entry.totalBytes,
+    skipCount: 0,
+    skipBytes: 0,
+    files: {},
+    order: [],
+    startedAt: entry.finishedAt,
+    lastEventAt: entry.finishedAt,
+    finished: !entry.cancelled,
+    cancelled: entry.cancelled,
+    finishedAt: entry.finishedAt,
+    counts: { saved: entry.saved, skipped: entry.skipped, failed: entry.failed },
+  };
 }
 
 /** Newest first. Older batches drop off the list (history comes in M4). */
@@ -54,6 +78,19 @@ export interface BatchSummary {
 }
 
 export function summarise(batch: Batch, now: number): BatchSummary {
+  if (batch.counts) {
+    const { saved, skipped, failed } = batch.counts;
+    return {
+      state: batch.cancelled ? "cancelled" : failed > 0 ? "failed" : "saved",
+      saved,
+      skipped,
+      failed,
+      doneFiles: saved + skipped + failed,
+      doneBytes: batch.totalBytes,
+      active: [],
+      failedRows: [],
+    };
+  }
   let saved = 0;
   let skipped = batch.skipCount;
   let failed = 0;
@@ -172,10 +209,10 @@ export function reduceBatches(batches: Batch[], event: ReceiverEvent, now = Date
       );
       break;
     case "batch:finished":
-      next = { ...batch, finished: true, lastEventAt: now };
+      next = { ...batch, finished: true, lastEventAt: now, finishedAt: now };
       break;
     case "batch:cancelled":
-      next = { ...batch, cancelled: true, lastEventAt: now };
+      next = { ...batch, cancelled: true, lastEventAt: now, finishedAt: now };
       break;
     default:
       return batches;
@@ -189,6 +226,15 @@ export function reduceBatches(batches: Batch[], event: ReceiverEvent, now = Date
 /** Finished, cancelled, or stalled long enough that the phone has probably gone. */
 export function isClearable(batch: Batch, now: number): boolean {
   return batch.finished || batch.cancelled || now - batch.lastEventAt > IDLE_AFTER_MS;
+}
+
+/** "3:41 PM" today, "8 Dec, 3:41 PM" on other days. */
+export function formatWhen(ms: number, now = Date.now()): string {
+  const date = new Date(ms);
+  const time = date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  if (date.toDateString() === new Date(now).toDateString()) return time;
+  const day = date.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  return `${day}, ${time}`;
 }
 
 const UNITS = ["B", "KB", "MB", "GB", "TB"];
