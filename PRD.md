@@ -84,6 +84,7 @@ Prioritas: **P0** wajib ada di v1 · **P1** sebaiknya ada di v1 · **P2** nanti.
 | ID | Kebutuhan | Prioritas |
 |---|---|---|
 | F-10 | Tombol **Choose photos & videos**: pilih banyak file (`accept="image/*,video/*"`, `multiple`). | P0 |
+| F-10b | Tombol **Browse files**: pemilih file tanpa `accept`, jadi HP membuka aplikasi File (bukan galeri) untuk memilih dari folder mana pun, misalnya Download. File non-foto/video tetap dilewati. | P0 |
 | F-11 | Tombol **Send an album**: di Android Chrome membuka pemilih folder (`webkitdirectory`). Nama folder menjadi nama album, dan file non-foto/video otomatis dilewati. | P0 |
 | F-12 | Di iPhone dan browser tanpa pemilih folder: tombol album membuka pemilih foto biasa, ditambah kolom **Album name** dan petunjuk singkat ("Open Albums → select all photos"). | P0 |
 | F-13 | Layar ringkasan sebelum kirim: jumlah file, total ukuran, nama album (bisa diedit), dan jumlah file yang sudah ada di laptop (akan dilewati). | P0 |

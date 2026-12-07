@@ -31,6 +31,8 @@ const RETRY_DELAYS_MS = [1500, 4000];
 const app = document.getElementById("app") as HTMLElement;
 const pickFiles = document.getElementById("pick-files") as HTMLInputElement;
 const pickFolder = document.getElementById("pick-folder") as HTMLInputElement;
+// No `accept` filter, so phones open their file manager instead of the gallery.
+const pickBrowse = document.getElementById("pick-browse") as HTMLInputElement;
 
 const ua = navigator.userAgent;
 const isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -210,6 +212,12 @@ function renderHome(message = ""): void {
          <span class="choice-text">${albumText}</span></span>
          <span class="choice-chevron">${icon("chevron", 20)}</span>
        </button>
+       <button class="choice" id="choose-browse" type="button">
+         <span class="choice-icon">${icon("fileSearch", 24)}</span>
+         <span><span class="choice-title">Browse files</span>
+         <span class="choice-text">Open the Files app and pick from any folder, like Download.</span></span>
+         <span class="choice-chevron">${icon("chevron", 20)}</span>
+       </button>
      </div>
      <div class="device-row" id="device-row">
        <span>Sending as <strong>${escape(device)}</strong></span>
@@ -225,6 +233,10 @@ function renderHome(message = ""): void {
   $("#choose-album").addEventListener("click", () => {
     albumMode = true;
     (canPickFolder ? pickFolder : pickFiles).click();
+  });
+  $("#choose-browse").addEventListener("click", () => {
+    albumMode = false;
+    pickBrowse.click();
   });
   $("#rename").addEventListener("click", renderRename);
   app.querySelector("#dismiss-tip")?.addEventListener("click", () => {
@@ -601,6 +613,7 @@ async function boot(): Promise<void> {
 
 pickFiles.addEventListener("change", () => onPicked(pickFiles));
 pickFolder.addEventListener("change", () => onPicked(pickFolder));
+pickBrowse.addEventListener("change", () => onPicked(pickBrowse));
 window.addEventListener("beforeunload", (event) => {
   if (activeRun) event.preventDefault();
 });
