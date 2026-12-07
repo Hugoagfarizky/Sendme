@@ -30,9 +30,13 @@ pub enum Event {
         batch_id: String,
         device: String,
         folder: String,
+        /// Absolute path of the album folder, for "Open folder".
+        dir: String,
         file_count: usize,
         total_bytes: u64,
+        /// Files already on the laptop, skipped before any upload.
         skip_count: usize,
+        skip_bytes: u64,
     },
     #[serde(rename = "file:progress")]
     FileProgress {
@@ -55,6 +59,8 @@ pub enum Event {
     FileFailed {
         batch_id: String,
         file_id: String,
+        name: String,
+        size: u64,
         reason: String,
     },
     #[serde(rename = "batch:finished")]

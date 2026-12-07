@@ -1,16 +1,23 @@
 import { useCallback, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { Inbox } from "lucide-react";
+import { FolderOpen, Settings as SettingsIcon } from "lucide-react";
 import { BrandLogo } from "./components/BrandLogo";
 import { ReceiverCard } from "./components/ReceiverCard";
+import { SettingsPanel } from "./components/SettingsPanel";
+import { TransfersCard } from "./components/TransfersCard";
 import {
   EVENT_CHANNEL,
   STATUS_CHANNEL,
+  applyThemeToPage,
   getReceiverStatus,
+  getSettings,
+  openFolder,
   type ReceiverEvent,
   type ReceiverStatus,
+  type Settings,
 } from "./lib/receiver";
+import { isClearable, reduceBatches, type Batch } from "./lib/transfers";
 
 interface AppInfo {
   name: string;
@@ -24,7 +31,11 @@ const STATUS_REFRESH_MS = 5000;
 export default function App() {
   const [info, setInfo] = useState<AppInfo | null>(null);
   const [status, setStatus] = useState<ReceiverStatus | null>(null);
+  const [settings, setSettings] = useState<Settings | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [lastDevice, setLastDevice] = useState<string | null>(null);
+  const [batches, setBatches] = useState<Batch[]>([]);
+  const [now, setNow] = useState(() => Date.now());
 
   const refresh = useCallback(() => {
     getReceiverStatus()
@@ -35,8 +46,15 @@ export default function App() {
 
   useEffect(() => {
     invoke<AppInfo>("app_info").then(setInfo).catch(() => setInfo(null));
+    getSettings()
+      .then((loaded) => {
+        setSettings(loaded);
+        applyThemeToPage(loaded.theme);
+      })
+      .catch(() => undefined);
     refresh();
-    const timer = window.setInterval(refresh, STATUS_REFRESH_MS);
+    const statusTimer = window.setInterval(refresh, STATUS_REFRESH_MS);
+    const clock = window.setInterval(() => setNow(Date.now()), STATUS_REFRESH_MS);
 
     const unlisten = [
       listen(STATUS_CHANNEL, refresh),
@@ -45,51 +63,80 @@ export default function App() {
           setStatus((s) => (s ? { ...s, pairCode: payload.code } : s));
         } else if (payload.type === "device:seen" || payload.type === "device:paired") {
           setLastDevice(payload.device);
+        } else {
+          if (payload.type === "batch:started") setLastDevice(payload.device);
+          setBatches((current) => reduceBatches(current, payload));
+          setNow(Date.now());
         }
       }),
     ];
 
     return () => {
-      window.clearInterval(timer);
+      window.clearInterval(statusTimer);
+      window.clearInterval(clock);
       unlisten.forEach((p) => p.then((stop) => stop()).catch(() => undefined));
     };
   }, [refresh]);
 
+  const closeSettings = useCallback(() => setSettingsOpen(false), []);
+  const saveRoot = settings?.saveRoot ?? status?.saveRoot ?? null;
+
   return (
-    <div className="h-full flex flex-col">
+    <div className="relative h-full flex flex-col">
       <header className="flex items-center gap-3 px-5 pt-4 pb-3">
         <BrandLogo size={32} />
         <span className="text-[17px] font-semibold tracking-[-0.01em]">Sendme</span>
-        {info && (
-          <span className="ml-auto text-xs font-medium text-[var(--text-muted)] tabular">v{info.version}</span>
-        )}
+
+        <div className="ml-auto flex items-center gap-2 min-w-0">
+          {saveRoot && (
+            <button
+              type="button"
+              onClick={() => void openFolder(saveRoot).catch(() => undefined)}
+              title={`Open ${saveRoot}`}
+              className="min-w-0 max-w-[420px] h-9 pl-3 pr-3.5 rounded-full inline-flex items-center gap-2 text-xs font-medium bg-[var(--surface-card)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+            >
+              <FolderOpen size={15} strokeWidth={1.75} className="shrink-0" aria-hidden="true" />
+              <span className="truncate">{saveRoot}</span>
+            </button>
+          )}
+          <button
+            type="button"
+            data-settings-toggle
+            onClick={() => setSettingsOpen((o) => !o)}
+            aria-expanded={settingsOpen}
+            aria-label="Settings"
+            title="Settings"
+            className={`h-9 w-9 shrink-0 rounded-full inline-flex items-center justify-center border border-[var(--border-subtle)] transition-colors ${
+              settingsOpen
+                ? "bg-[var(--surface-tile)] text-[var(--text-primary)]"
+                : "bg-[var(--surface-card)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+            }`}
+          >
+            <SettingsIcon size={17} strokeWidth={1.75} aria-hidden="true" />
+          </button>
+        </div>
       </header>
+
+      {settingsOpen && settings && (
+        <SettingsPanel
+          settings={settings}
+          version={info?.version ?? null}
+          onChange={(next) => {
+            setSettings(next);
+            refresh();
+          }}
+          onClose={closeSettings}
+        />
+      )}
 
       <main className="flex-1 min-h-0 grid grid-cols-[340px_1fr] gap-4 px-5 pb-5">
         <ReceiverCard status={status} lastDevice={lastDevice} />
-
-        <section aria-labelledby="transfers-heading" className="bento-card rounded-[24px] flex flex-col min-h-0">
-          <div className="px-6 pt-6 pb-3">
-            <h2 id="transfers-heading" className="text-[17px] font-semibold">
-              Transfers
-            </h2>
-          </div>
-
-          <div className="flex-1 flex flex-col items-center justify-center text-center px-8 pb-10">
-            <div className="h-12 w-12 rounded-2xl bg-[var(--surface-tile)] flex items-center justify-center">
-              <Inbox size={20} strokeWidth={1.75} className="text-[var(--text-secondary)]" aria-hidden="true" />
-            </div>
-            <p className="mt-4 text-[15px] font-semibold">Nothing received yet</p>
-            <p className="mt-1.5 max-w-[42ch] text-sm leading-relaxed text-[var(--text-secondary)]">
-              Photos, videos and albums you send from your phone will show up here, grouped by album.
-            </p>
-            {status && (
-              <p className="mt-4 text-xs text-[var(--text-muted)]">
-                Saving to <span className="font-address select-text">{status.saveRoot}</span>
-              </p>
-            )}
-          </div>
-        </section>
+        <TransfersCard
+          batches={batches}
+          now={now}
+          saveRoot={saveRoot}
+          onClearFinished={() => setBatches((current) => current.filter((b) => !isClearable(b, Date.now())))}
+        />
       </main>
     </div>
   );

@@ -5,18 +5,35 @@ use std::sync::{Arc, Mutex};
 
 use sendme_core::{EventSink, LanAddress, Receiver, ReceiverConfig, RunningServer};
 use serde::Serialize;
-use settings::Settings;
-use tauri::{AppHandle, Emitter, Manager};
+use settings::{Settings, Theme};
+use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
+use tauri_plugin_opener::OpenerExt;
 
 /// Event channel the window listens on; payloads are `sendme_core::Event`.
 const EVENT_CHANNEL: &str = "sendme-event";
-/// Fired when the receiver starts, stops or fails, so the window refreshes its status.
+/// Fired when the receiver starts, stops, fails or its settings change, so
+/// the window refreshes its status.
 const STATUS_CHANNEL: &str = "receiver-changed";
 
 struct AppState {
     receiver: Arc<Receiver>,
     server: Mutex<Option<RunningServer>>,
     error: Mutex<Option<String>>,
+    settings: Mutex<Settings>,
+    settings_file: PathBuf,
+}
+
+impl AppState {
+    /// Change the settings and write them to disk.
+    fn update_settings(&self, change: impl FnOnce(&mut Settings)) -> Result<Settings, String> {
+        let mut settings = self.settings.lock().expect("settings lock");
+        let mut next = settings.clone();
+        change(&mut next);
+        next.save(&self.settings_file)
+            .map_err(|err| format!("Couldn't save the settings ({err})."))?;
+        *settings = next.clone();
+        Ok(next)
+    }
 }
 
 #[derive(Serialize)]
@@ -33,6 +50,21 @@ struct ReceiverStatus {
     pair_code: String,
     save_root: PathBuf,
     error: Option<String>,
+}
+
+/// The settings the window may show and change. The key stays in Rust.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SettingsView {
+    save_root: PathBuf,
+    theme: Theme,
+    port: u16,
+}
+
+impl From<&Settings> for SettingsView {
+    fn from(settings: &Settings) -> Self {
+        Self { save_root: settings.save_root.clone(), theme: settings.theme, port: settings.port }
+    }
 }
 
 #[tauri::command]
@@ -68,9 +100,59 @@ fn new_pair_code(state: tauri::State<'_, AppState>) -> String {
     state.receiver.new_pair_code()
 }
 
-fn start_receiver(app: &AppHandle, settings: &Settings) {
+#[tauri::command]
+fn get_settings(state: tauri::State<'_, AppState>) -> SettingsView {
+    SettingsView::from(&*state.settings.lock().expect("settings lock"))
+}
+
+/// Save new batches under `path`. Batches already running keep their folder.
+#[tauri::command]
+fn set_save_root(app: AppHandle, state: tauri::State<'_, AppState>, path: String) -> Result<SettingsView, String> {
+    let root = PathBuf::from(path.trim());
+    if !root.is_absolute() {
+        return Err("Choose a full folder path, like D:\\Photos\\Sendme.".into());
+    }
+    std::fs::create_dir_all(&root).map_err(|err| format!("Couldn't use that folder ({err})."))?;
+    let settings = state.update_settings(|s| s.save_root = root.clone())?;
+    state.receiver.update_config(|config| config.save_root = root);
+    let _ = app.emit(STATUS_CHANNEL, ());
+    Ok(SettingsView::from(&settings))
+}
+
+#[tauri::command]
+fn set_theme(window: WebviewWindow, state: tauri::State<'_, AppState>, theme: Theme) -> Result<SettingsView, String> {
+    let settings = state.update_settings(|s| s.theme = theme)?;
+    apply_theme(&window, theme);
+    Ok(SettingsView::from(&settings))
+}
+
+/// Open a folder in Explorer. Only folders: a file path could start a program.
+#[tauri::command]
+fn open_folder(app: AppHandle, state: tauri::State<'_, AppState>, path: String) -> Result<(), String> {
+    let folder = PathBuf::from(&path);
+    if folder == state.receiver.config().save_root {
+        // The save folder may not exist until the first batch arrives.
+        let _ = std::fs::create_dir_all(&folder);
+    }
+    if !folder.is_dir() {
+        return Err("That folder isn't there any more. It may have been moved or deleted.".into());
+    }
+    app.opener()
+        .open_path(folder.to_string_lossy(), None::<&str>)
+        .map_err(|err| format!("Couldn't open the folder ({err})."))
+}
+
+fn apply_theme(window: &WebviewWindow, theme: Theme) {
+    let native = match theme {
+        Theme::System => None,
+        Theme::Light => Some(tauri::Theme::Light),
+        Theme::Dark => Some(tauri::Theme::Dark),
+    };
+    let _ = window.set_theme(native);
+}
+
+fn start_receiver(app: &AppHandle, port: u16) {
     let app = app.clone();
-    let port = settings.port;
     tauri::async_runtime::spawn(async move {
         let state = app.state::<AppState>();
         match sendme_core::start(state.receiver.clone(), port).await {
@@ -104,7 +186,12 @@ pub fn run() {
         .setup(|app| {
             let config_dir = app.path().app_config_dir()?;
             let pictures = app.path().picture_dir().unwrap_or_else(|_| config_dir.clone());
-            let settings = Settings::load_or_create(&config_dir.join("settings.json"), pictures.join("Sendme"));
+            let settings_file = config_dir.join("settings.json");
+            let settings = Settings::load_or_create(&settings_file, pictures.join("Sendme"));
+
+            if let Some(window) = app.get_webview_window("main") {
+                apply_theme(&window, settings.theme);
+            }
 
             let handle = app.handle().clone();
             let sink: EventSink = Arc::new(move |event| {
@@ -118,11 +205,26 @@ pub fn run() {
                 },
                 sink,
             );
-            app.manage(AppState { receiver, server: Mutex::new(None), error: Mutex::new(None) });
-            start_receiver(app.handle(), &settings);
+            let port = settings.port;
+            app.manage(AppState {
+                receiver,
+                server: Mutex::new(None),
+                error: Mutex::new(None),
+                settings: Mutex::new(settings),
+                settings_file,
+            });
+            start_receiver(app.handle(), port);
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![app_info, receiver_status, new_pair_code])
+        .invoke_handler(tauri::generate_handler![
+            app_info,
+            receiver_status,
+            new_pair_code,
+            get_settings,
+            set_save_root,
+            set_theme,
+            open_folder
+        ])
         .run(tauri::generate_context!())
         .expect("error while running Sendme");
 }

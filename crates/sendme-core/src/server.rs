@@ -456,6 +456,7 @@ async fn create_batch(
     let batch_id = auth::new_key()[..12].to_string();
     let mut progress = BatchProgress::default();
     let mut needed: u64 = 0;
+    let mut skip_bytes: u64 = 0;
     let mut skip = Vec::new();
     let batch = Batch {
         id: batch_id.clone(),
@@ -471,6 +472,7 @@ async fn create_batch(
         if storage::check_existing(&target, file.size) == Existing::SameSize {
             progress.done.insert(id.clone(), (FileStatus::Skipped, batch.display_path(&target)));
             skip.push(id.clone());
+            skip_bytes += file.size;
         } else {
             needed += file.size;
         }
@@ -494,15 +496,18 @@ async fn create_batch(
 
     let total_bytes = batch.files.values().map(|f| f.size).sum();
     let file_count = batch.files.len();
+    let dir = batch.dir.to_string_lossy().into_owned();
     *batch.progress.lock().expect("progress lock") = progress;
     receiver.batches.lock().expect("batches lock").insert(batch_id.clone(), Arc::new(batch));
     receiver.emit(Event::BatchStarted {
         batch_id: batch_id.clone(),
         device,
         folder: folder.clone(),
+        dir,
         file_count,
         total_bytes,
         skip_count: skip.len(),
+        skip_bytes,
     });
 
     Ok(Json(BatchCreated { batch_id, folder, skip, free_bytes }))
@@ -560,7 +565,13 @@ async fn upload_file(
         Err(err) => {
             progress.failed.insert(file_id.clone());
             drop(progress);
-            receiver.emit(Event::FileFailed { batch_id: batch.id.clone(), file_id, reason: err.message.clone() });
+            receiver.emit(Event::FileFailed {
+                batch_id: batch.id.clone(),
+                file_id,
+                name: file.name.clone(),
+                size: file.size,
+                reason: err.message.clone(),
+            });
             Err(err)
         }
     }

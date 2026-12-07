@@ -7,7 +7,7 @@
     <img src="https://img.shields.io/badge/Rust-Core-1D4ED8?style=flat-square&logo=rust&logoColor=white" alt="Rust" />
     <img src="https://img.shields.io/badge/Tauri-v2-1E40AF?style=flat-square&logo=tauri&logoColor=white" alt="Tauri v2" />
     <img src="https://img.shields.io/badge/React-19%20%2B%20TypeScript-0F2A6B?style=flat-square&logo=react&logoColor=white" alt="React + TypeScript" />
-    <img src="https://img.shields.io/badge/Status-M2%20phone%20page-93C5FD?style=flat-square" alt="Status: M2 phone page" />
+    <img src="https://img.shields.io/badge/Status-M3%20desktop%20UI-93C5FD?style=flat-square" alt="Status: M3 desktop UI" />
   </p>
 </div>
 
@@ -32,7 +32,7 @@ Phone and laptop must be on the same WiFi (or the laptop on the phone's hotspot)
 
 ## Status
 
-**M2 done:** the phone page works. Scan the QR code (or type the address and 6-digit code), pick photos and videos or a whole album, and they land on the laptop with their original dates. Files already there are skipped. The desktop transfers list and settings come in M3. See:
+**M3 done:** send from the phone page (scan the QR code, or type the address and 6-digit code) and watch each album arrive in the laptop window, with live progress, failed files named, and an Open folder button. Settings let you pick the save folder and the theme. Notifications, saved history and the installer come in M4. See:
 
 | Document | What's in it |
 |---|---|
