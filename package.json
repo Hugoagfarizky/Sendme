@@ -6,8 +6,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
-    "typecheck": "tsc --noEmit",
+    "build": "npm run typecheck && vite build && npm run build:phone",
+    "build:phone": "vite build --config phone/vite.config.ts",
+    "dev:phone": "vite build --watch --config phone/vite.config.ts",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p phone",
     "preview": "vite preview",
     "tauri": "tauri",
     "icons": "tauri icon logos/export/sendme-logo.svg"

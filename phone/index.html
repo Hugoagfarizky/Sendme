@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#0f2a6b" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Sendme" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <title>Sendme</title>
+    <!-- No start_url in the manifest on purpose: a home-screen icon then opens
+         this exact address, key included, which iPhone needs (PRD F-09b). -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href="/sendme-logo.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  </head>
+  <body>
+    <main id="app" aria-live="polite"></main>
+    <!-- Kept outside #app so re-rendering never drops a picker mid-selection. -->
+    <input id="pick-files" type="file" accept="image/*,video/*" multiple hidden />
+    <input id="pick-folder" type="file" webkitdirectory multiple hidden />
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

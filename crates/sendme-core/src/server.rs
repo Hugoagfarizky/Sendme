@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 use axum::body::Body;
 use axum::extract::rejection::JsonRejection;
 use axum::extract::{ConnectInfo, DefaultBodyLimit, Path as UrlPath, Request, State};
-use axum::http::{header, HeaderMap, StatusCode};
+use axum::http::{header, HeaderMap, StatusCode, Uri};
 use axum::middleware::{self, Next};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{get, post, put};
@@ -191,9 +191,9 @@ pub fn router(receiver: Arc<Receiver>) -> Router {
         .layer(DefaultBodyLimit::max(16 * 1024 * 1024));
 
     Router::new()
-        .route("/", get(phone_page))
         .route("/api/pair", post(pair))
         .nest("/api", api)
+        .fallback(get(phone_page))
         .with_state(receiver)
 }
 
@@ -274,15 +274,43 @@ fn clean_device(raw: &str) -> String {
 
 // ---------------------------------------------------------------- handlers
 
-async fn phone_page() -> Html<&'static str> {
-    // Placeholder until the phone page lands in M2.
-    Html(
-        "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">\
-         <meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\
-         <title>Sendme</title></head><body style=\"font-family:system-ui;padding:24px\">\
-         <h1>Sendme</h1><p>The laptop is ready. The sending page arrives in the next build.</p>\
-         </body></html>",
-    )
+/// The phone page, built by `npm run build:phone` into `phone/dist`. Debug
+/// builds read it from disk on every request; release builds embed it.
+#[derive(rust_embed::RustEmbed)]
+#[folder = "../../phone/dist/"]
+#[allow_missing = true]
+struct PhoneAssets;
+
+const PAGE_CSP: &str = "default-src 'self'; img-src 'self' data: blob:; style-src 'self'; \
+                        connect-src 'self'; manifest-src 'self'; frame-ancestors 'none'";
+
+async fn phone_page(uri: Uri) -> Response {
+    let path = uri.path().trim_start_matches('/');
+    let path = if path.is_empty() { "index.html" } else { path };
+    match PhoneAssets::get(path) {
+        Some(file) => {
+            // Hashed bundles never change; everything else is checked every time
+            // so a phone never keeps an old page after an update.
+            let cache = if path.starts_with("assets/") { "public, max-age=31536000, immutable" } else { "no-cache" };
+            (
+                [
+                    (header::CONTENT_TYPE, file.metadata.mimetype().to_string()),
+                    (header::CACHE_CONTROL, cache.to_string()),
+                    (header::X_CONTENT_TYPE_OPTIONS, "nosniff".to_string()),
+                    (header::CONTENT_SECURITY_POLICY, PAGE_CSP.to_string()),
+                ],
+                file.data,
+            )
+                .into_response()
+        }
+        None if path == "index.html" => Html(
+            "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'>\
+             <title>Sendme</title><body style='font-family:system-ui;padding:24px'>\
+             <h1>Sendme</h1><p>The phone page hasn't been built. Run <code>npm run build:phone</code>.</p>",
+        )
+        .into_response(),
+        None => StatusCode::NOT_FOUND.into_response(),
+    }
 }
 
 #[derive(Deserialize)]

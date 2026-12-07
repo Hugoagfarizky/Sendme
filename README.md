@@ -7,7 +7,7 @@
     <img src="https://img.shields.io/badge/Rust-Core-1D4ED8?style=flat-square&logo=rust&logoColor=white" alt="Rust" />
     <img src="https://img.shields.io/badge/Tauri-v2-1E40AF?style=flat-square&logo=tauri&logoColor=white" alt="Tauri v2" />
     <img src="https://img.shields.io/badge/React-19%20%2B%20TypeScript-0F2A6B?style=flat-square&logo=react&logoColor=white" alt="React + TypeScript" />
-    <img src="https://img.shields.io/badge/Status-M1%20receiver-93C5FD?style=flat-square" alt="Status: M1 receiver" />
+    <img src="https://img.shields.io/badge/Status-M2%20phone%20page-93C5FD?style=flat-square" alt="Status: M2 phone page" />
   </p>
 </div>
 
@@ -32,7 +32,7 @@ Phone and laptop must be on the same WiFi (or the laptop on the phone's hotspot)
 
 ## Status
 
-**M1 done:** the laptop side works. Sendme shows a QR code, plus an address and 6-digit code for phones that can't scan, and receives files over WiFi (tested with a 2 GB file and odd file names). The phone page comes in M2. See:
+**M2 done:** the phone page works. Scan the QR code (or type the address and 6-digit code), pick photos and videos or a whole album folder (Android), and they land on the laptop with their original dates. Files already there are skipped. The desktop transfers list and settings come in M3. See:
 
 | Document | What's in it |
 |---|---|
