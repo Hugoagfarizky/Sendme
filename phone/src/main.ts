@@ -29,7 +29,6 @@ const PARALLEL_UPLOADS = 2;
 const RETRY_DELAYS_MS = [1500, 4000];
 
 const app = document.getElementById("app") as HTMLElement;
-const pickFiles = document.getElementById("pick-files") as HTMLInputElement;
 const pickFolder = document.getElementById("pick-folder") as HTMLInputElement;
 // No `accept` filter, so phones open their file manager instead of the gallery.
 const pickBrowse = document.getElementById("pick-browse") as HTMLInputElement;
@@ -194,28 +193,22 @@ function homeHint(): string {
 
 function renderHome(message = ""): void {
   const albumText = canPickFolder
-    ? "Pick an album folder, like Camera or WhatsApp Images."
-    : "Select every photo in one album, then give it a name.";
+    ? "Open the Files app and pick a whole folder, like DCIM/Camera or WhatsApp Images."
+    : "Pick every photo in one album, then give it a name.";
   show(
     `<h1>Send to <span class="nowrap">${escape(laptopName)}</span></h1>
      ${message ? `<p class="notice">${escape(message)}</p>` : `<p class="lead">Full quality, original dates. Nothing goes through the internet.</p>`}
      <div class="choices">
-       <button class="choice" id="choose-files" type="button">
-         <span class="choice-icon">${icon("images", 24)}</span>
-         <span><span class="choice-title">Photos and videos</span>
-         <span class="choice-text">Pick any photos and videos from your gallery.</span></span>
+       <button class="choice" id="choose-browse" type="button">
+         <span class="choice-icon">${icon("fileSearch", 24)}</span>
+         <span><span class="choice-title">Browse files</span>
+         <span class="choice-text">Open the Files app and pick photos and videos from any folder.</span></span>
          <span class="choice-chevron">${icon("chevron", 20)}</span>
        </button>
        <button class="choice" id="choose-album" type="button">
          <span class="choice-icon">${icon("folder", 24)}</span>
          <span><span class="choice-title">Whole album</span>
          <span class="choice-text">${albumText}</span></span>
-         <span class="choice-chevron">${icon("chevron", 20)}</span>
-       </button>
-       <button class="choice" id="choose-browse" type="button">
-         <span class="choice-icon">${icon("fileSearch", 24)}</span>
-         <span><span class="choice-title">Browse files</span>
-         <span class="choice-text">Open the Files app and pick from any folder, like Download.</span></span>
          <span class="choice-chevron">${icon("chevron", 20)}</span>
        </button>
      </div>
@@ -226,13 +219,9 @@ function renderHome(message = ""): void {
      ${homeHint()}`,
   );
 
-  $("#choose-files").addEventListener("click", () => {
-    albumMode = false;
-    pickFiles.click();
-  });
   $("#choose-album").addEventListener("click", () => {
     albumMode = true;
-    (canPickFolder ? pickFolder : pickFiles).click();
+    (canPickFolder ? pickFolder : pickBrowse).click();
   });
   $("#choose-browse").addEventListener("click", () => {
     albumMode = false;
@@ -611,7 +600,6 @@ async function boot(): Promise<void> {
   }
 }
 
-pickFiles.addEventListener("change", () => onPicked(pickFiles));
 pickFolder.addEventListener("change", () => onPicked(pickFolder));
 pickBrowse.addEventListener("change", () => onPicked(pickBrowse));
 window.addEventListener("beforeunload", (event) => {
