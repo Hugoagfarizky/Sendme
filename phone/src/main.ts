@@ -29,9 +29,6 @@ const PARALLEL_UPLOADS = 2;
 const RETRY_DELAYS_MS = [1500, 4000];
 
 const app = document.getElementById("app") as HTMLElement;
-// Photo/video filter: phones open their gallery or photo picker, where an
-// album shows its photos and videos together.
-const pickGallery = document.getElementById("pick-gallery") as HTMLInputElement;
 // No `accept` filter, so phones open their file manager instead of the gallery.
 const pickBrowse = document.getElementById("pick-browse") as HTMLInputElement;
 
@@ -194,20 +191,14 @@ function renderHome(message = ""): void {
     `<h1>Send to <span class="nowrap">${escape(laptopName)}</span></h1>
      ${message ? `<p class="notice">${escape(message)}</p>` : `<p class="lead">Full quality, original dates. Nothing goes through the internet.</p>`}
      <div class="choices">
-       <button class="choice" id="choose-gallery" type="button">
-         <span class="choice-icon">${icon("images", 24)}</span>
-         <span><span class="choice-title">From gallery</span>
-         <span class="choice-text">Pick photos and videos from your albums.</span></span>
-         <span class="choice-chevron">${icon("chevron", 20)}</span>
-       </button>
        <button class="choice" id="choose-browse" type="button">
          <span class="choice-icon">${icon("fileSearch", 24)}</span>
          <span><span class="choice-title">From Files</span>
-         <span class="choice-text">Browse any folder on the phone, like Download.</span></span>
+         <span class="choice-text">Pick photos and videos from any folder on the phone.</span></span>
          <span class="choice-chevron">${icon("chevron", 20)}</span>
        </button>
      </div>
-     <p class="hint">Sending a whole album? Select all of it, then name the album on the next screen.</p>
+     <p class="hint">Sending a whole album? Open its folder (like DCIM/Camera), select all, then name the album on the next screen.</p>
      <div class="device-row" id="device-row">
        <span>Sending as <strong>${escape(device)}</strong></span>
        <button class="link" id="rename" type="button">${icon("pencil", 14)} Change</button>
@@ -215,7 +206,6 @@ function renderHome(message = ""): void {
      ${homeHint()}`,
   );
 
-  $("#choose-gallery").addEventListener("click", () => pickGallery.click());
   $("#choose-browse").addEventListener("click", () => pickBrowse.click());
   $("#rename").addEventListener("click", renderRename);
   app.querySelector("#dismiss-tip")?.addEventListener("click", () => {
@@ -589,7 +579,6 @@ async function boot(): Promise<void> {
   }
 }
 
-pickGallery.addEventListener("change", () => onPicked(pickGallery));
 pickBrowse.addEventListener("change", () => onPicked(pickBrowse));
 window.addEventListener("beforeunload", (event) => {
   if (activeRun) event.preventDefault();
