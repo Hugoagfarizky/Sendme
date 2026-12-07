@@ -52,6 +52,8 @@ npm run tauri build                    # NSIS installer in target/release/bundle
 npx tauri icon logos/export/sendme-logo.svg   # regenerate all app icons
 ```
 
+Settings live in `%APPDATA%\com.sendme.app\settings.json` (`key`, `saveRoot`, `port`), read once at start. Gotcha: shell tools run by an agent inside the Claude desktop app are packaged (MSIX), so their writes to `%APPDATA%` land in `%LOCALAPPDATA%\Packages\Claude_*\LocalCache\Roaming\...`, and they read that copy back. The app started from the user's own terminal reads the real file. To change the real settings, run the edit in the user's terminal, then restart the app.
+
 ## Rules
 
 ### Ask first
