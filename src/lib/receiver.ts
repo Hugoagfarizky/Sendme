@@ -33,7 +33,6 @@ export type ReceiverEvent =
       skipCount: number;
       skipBytes: number;
     }
-  | { type: "batch:grown"; batchId: string; addedFiles: number; addedBytes: number; skipCount: number; skipBytes: number }
   | { type: "file:progress"; batchId: string; fileId: string; name: string; received: number; size: number }
   | { type: "file:done"; batchId: string; fileId: string; status: "saved" | "skipped"; path: string; size: number }
   | { type: "file:failed"; batchId: string; fileId: string; name: string; size: number; reason: string }

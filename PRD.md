@@ -89,7 +89,7 @@ Prioritas: **P0** wajib ada di v1 · **P1** sebaiknya ada di v1 · **P2** nanti.
 | F-13 | Layar ringkasan sebelum kirim: jumlah file, total ukuran, nama album (bisa diedit), dan jumlah file yang sudah ada di laptop (akan dilewati). | P0 |
 | F-14 | Progres total (persen, MB/s, perkiraan sisa waktu) dan progres per file. | P0 |
 | F-15 | Tombol **Cancel** untuk menghentikan kiriman. File yang sudah selesai tetap tersimpan. | P0 |
-| F-15a | Tombol **Send more** selama kiriman berjalan: file yang dipilih masuk antrean kiriman yang sama (album sama, satu progres, satu baris di laptop). File yang sudah ada di antrean tidak dikirim dua kali. Kalau kiriman sudah selesai saat pemilih ditutup, file itu dikirim sebagai kiriman baru ke album yang sama. | P1 |
+| F-15a | Tombol **Send more** selama kiriman berjalan: pilih file lagi, beri nama album (wajib), lalu **Add to queue**. Album itu dikirim ke foldernya sendiri setelah album yang sedang berjalan selesai; daftar **Up next** menampilkan antreannya. Layar selesai merangkum semua album. **Cancel** juga membatalkan antrean. | P1 |
 | F-16 | Layar selesai: "42 sent · 3 already on laptop · 0 failed", dengan tombol **Send more** dan **Retry failed**. | P0 |
 | F-09b | **Ikon di layar utama HP** (Add to Home Screen) setelah sekali terhubung. Alamat ikon membawa kunci, karena di iPhone ikon layar utama tidak berbagi penyimpanan dengan Safari. | P0 |
 | F-17 | Nama perangkat ("Andi's iPhone") bisa diubah dan disimpan di `localStorage`. Bawaannya "iPhone" / "Android phone". | P1 |
@@ -130,7 +130,6 @@ Semua endpoint `/api/*` wajib membawa header `X-Sendme-Key`, kecuali `/api/pair`
 | `GET /api/hello` | Cek kunci dan dapatkan info laptop: `{ laptopName, version }`. Juga mendaftarkan perangkat dari header `X-Sendme-Device`. |
 | `POST /api/batches` | Mulai batch. Body: `{ device, album?, files: [{ id, name, dir?, size, lastModified }]` (`dir` = subfolder di dalam album, tanpa nama file) }`. Respon: `{ batchId, folder, skip: [id…], freeBytes }`. Ruang disk kurang → `507 not_enough_space`. |
 | `PUT /api/batches/{batchId}/files/{id}` | Unggah 1 file. Body berisi byte mentah file (stream). `Content-Length` wajib. Respon: `{ status: "saved" \| "skipped", path }`. |
-| `POST /api/batches/{batchId}/files` | Tambah file ke batch yang masih berjalan (**Send more**). Body: `{ files: [...] }` seperti di atas, dengan id baru. Respon: `{ skip: [id…], freeBytes }`. Id yang sudah ada → `400 duplicate_file_id`; batch sudah ditutup → `404 batch_not_found`. Laptop menerima event `batch:grown`. |
 | `POST /api/batches/{batchId}/finish` | Tutup batch. Laptop mencatat ringkasan dan mengirim notifikasi. |
 | `DELETE /api/batches/{batchId}` | Batal. File `.sendme-part` yang sedang berjalan dihapus. |
 

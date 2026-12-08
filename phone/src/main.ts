@@ -1,7 +1,6 @@
 import "./style.css";
 import {
   ApiError,
-  addFiles,
   cancelBatch,
   createBatch,
   finishBatch,
@@ -44,14 +43,18 @@ let device = "";
 let laptopName = "your laptop";
 let selection: Selection | null = null;
 let activeRun: Run | null = null;
-/** Ids for files added with Send more ("a1", "a2"…), never clashing with a pick's "f0"… */
-let addSeq = 0;
-/**
- * Set while the picker is open for Send more. If the send finishes before the
- * person comes back, the files they pick go out as a new send to the same album.
- */
-let sendMoreTo: { album: string | null } | null = null;
-let endPicking: (() => void) | null = null;
+
+/** An album waiting for the one being sent to finish (Send more). */
+interface QueuedSend {
+  items: Picked[];
+  album: string | null;
+}
+/** Everything sent since the person started from the home screen; the done screen sums it up. */
+let session: { done: Run[]; queue: QueuedSend[] } = { done: [], queue: [] };
+/** True while the picker is open for Send more. */
+let pickingMore = false;
+/** Files picked with Send more, waiting for their album name. */
+let nextSelection: Selection | null = null;
 
 // ------------------------------------------------------------------ helpers
 
@@ -196,7 +199,8 @@ function homeHint(): string {
 }
 
 function renderHome(message = ""): void {
-  sendMoreTo = null;
+  session = { done: [], queue: [] };
+  nextSelection = null;
   show(
     `<h1>Send to <span class="nowrap">${escape(laptopName)}</span></h1>
      ${message ? `<p class="notice">${escape(message)}</p>` : `<p class="lead">Full quality, original dates. Nothing goes through the internet.</p>`}
@@ -244,20 +248,18 @@ function renderRename(): void {
 }
 
 function onPicked(input: HTMLInputElement): void {
-  if (!input.files || input.files.length === 0) return pickingDone();
+  if (!input.files || input.files.length === 0) return;
   const picked = fromFileList(input.files);
   input.value = "";
-  if (sendMoreTo) {
-    const target = sendMoreTo;
-    sendMoreTo = null;
-    if (activeRun && !activeRun.cancelled) {
-      void addToRun(activeRun, picked.items).finally(pickingDone);
-    } else if (picked.items.length > 0) {
-      // The first send finished while the picker was open: same album, new send.
-      pickingDone();
-      void sendItems(picked.items, target.album);
-    } else {
-      pickingDone();
+  if (pickingMore) {
+    pickingMore = false;
+    if (picked.items.length > 0) {
+      nextSelection = picked;
+      return renderNextReview();
+    }
+    if (activeRun) {
+      activeRun.notice = "There are no photos or videos in that selection.";
+      return renderSending();
     }
     return;
   }
@@ -307,6 +309,55 @@ function renderReview(error = ""): void {
   });
 }
 
+/** Send more: name the next album. It goes out in its own folder after the current one. */
+function renderNextReview(error = ""): void {
+  if (!nextSelection) return activeRun ? renderSending() : renderDone();
+  const { items, ignored } = nextSelection;
+  const queued = activeRun !== null;
+  show(
+    `<h1>Next album</h1>
+     <p class="lead">${queued ? "These go to the laptop in their own folder, right after the album being sent now." : "These go to the laptop in their own folder."}</p>
+     <div class="summary">
+       <p class="summary-count">${items.length.toLocaleString()}</p>
+       <p class="summary-text">${describeKinds(items)} · ${formatBytes(totalBytes(items))}</p>
+     </div>
+     <label class="field">
+       <span>Album name</span>
+       <input id="album" maxlength="80" autocomplete="off" placeholder="For example: Bali 2026" />
+     </label>
+     <p class="hint" id="album-hint">Give it a name so it gets its own folder on the laptop.</p>
+     ${ignored ? `<p class="hint">${plural(ignored, "file", "files")} you picked ${ignored === 1 ? "isn't a photo or video" : "aren't photos or videos"} and will stay on the phone.</p>` : ""}
+     ${error ? `<p class="error" role="alert">${escape(error)}</p>` : ""}`,
+    `<button class="btn primary" id="queue" type="button">${queued ? "Add to queue" : `Send ${plural(items.length, "file", "files")}`}</button>
+     <button class="btn ghost" id="back" type="button">${queued ? "Back to sending" : "Don't send these"}</button>`,
+  );
+  const albumInput = $("#album") as HTMLInputElement;
+  albumInput.focus();
+  albumInput.addEventListener("input", () => {
+    const name = albumInput.value.trim();
+    $("#album-hint").innerHTML = name
+      ? folderHint(name)
+      : "Give it a name so it gets its own folder on the laptop.";
+  });
+  $("#queue").addEventListener("click", () => {
+    const album = albumInput.value.trim();
+    if (!album) return renderNextReview("Type a name for this album.");
+    nextSelection = null;
+    if (activeRun) {
+      session.queue.push({ items, album });
+      activeRun.notice = `“${album}” is next in line.`;
+      renderSending();
+    } else {
+      void sendItems(items, album);
+    }
+  });
+  $("#back").addEventListener("click", () => {
+    nextSelection = null;
+    if (activeRun) renderSending();
+    else renderDone();
+  });
+}
+
 // ------------------------------------------------------------------ sending
 
 interface Run {
@@ -315,16 +366,7 @@ interface Run {
   folder: string;
   cancelled: boolean;
   fatal: ApiError | null;
-  /** Every file in this send, to spot ones picked twice with Send more. */
-  items: Picked[];
-  queue: Picked[];
-  workers: number;
-  onIdle: (() => void) | null;
-  /** Resolves when the Send more picker closes, so the send waits for it. */
-  picking: Promise<void> | null;
-  /** Files added after the laptop had already closed this send. */
-  late: Picked[];
-  closed: boolean;
+  /** One-line message under the progress, e.g. which album is next. */
   notice: string;
   uploads: Map<string, Upload>;
   totalFiles: number;
@@ -348,44 +390,36 @@ function sentBytes(run: Run): number {
 }
 
 function renderSending(): void {
+  const run = activeRun;
+  if (!run) return;
+  const upNext = session.queue
+    .map(
+      (send) => `<li><span class="file-name">${escape(send.album ?? `${device} ${today()}`)}</span>
+        <span class="file-size">${plural(send.items.length, "file", "files")}</span></li>`,
+    )
+    .join("");
   show(
     `<div class="progress-card">
-       <p class="progress-label">Sending to ${escape(laptopName)}</p>
+       <p class="progress-label">Sending “${escape(run.folder)}”</p>
        <p class="progress-percent"><span id="pct">0</span><span class="unit">%</span></p>
        <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="bar">
          <div class="bar-fill" id="bar-fill"></div>
        </div>
        <p class="progress-detail" id="detail">Getting ready…</p>
-       <p class="progress-notice" id="notice" aria-live="polite"></p>
+       <p class="progress-notice" id="notice" aria-live="polite">${escape(run.notice)}</p>
      </div>
      <ul class="file-list" id="active-files" aria-label="Sending now"></ul>
+     ${upNext ? `<h2 class="list-title">Up next</h2><ul class="file-list queued" aria-label="Up next">${upNext}</ul>` : ""}
      <p class="hint">Keep this screen open until sending finishes.</p>`,
     `<button class="btn secondary" id="send-more" type="button">${icon("plus", 20)} Send more</button>
      <button class="btn ghost" id="cancel" type="button">Cancel</button>`,
   );
   $("#send-more").addEventListener("click", () => {
-    const run = activeRun;
-    if (!run) return;
-    sendMoreTo = { album: run.album };
-    run.picking = new Promise<void>((resolve) => {
-      // Older browsers don't say when the picker is dismissed: stop waiting eventually.
-      const timer = setTimeout(resolve, 120_000);
-      endPicking = () => {
-        clearTimeout(timer);
-        resolve();
-      };
-    });
-    schedulePaint();
+    pickingMore = true;
     pickBrowse.click();
   });
   $("#cancel").addEventListener("click", () => void cancelRun());
-}
-
-function pickingDone(): void {
-  endPicking?.();
-  endPicking = null;
-  if (activeRun) activeRun.picking = null;
-  schedulePaint();
+  paintProgress();
 }
 
 function paintProgress(): void {
@@ -415,8 +449,7 @@ function paintProgress(): void {
   if (speed > 0) parts.push(`${formatBytes(speed)}/s`);
   if (Number.isFinite(left)) parts.push(`${formatDuration(left)} left`);
   if (run.skipped) parts.push(`${run.skipped.toLocaleString()} already on the laptop`);
-  const waiting = run.picking && run.workers === 0 && run.queue.length === 0;
-  $("#detail").textContent = waiting ? "Waiting for you to choose more files…" : parts.join(" · ");
+  $("#detail").textContent = parts.join(" · ");
   $("#notice").textContent = run.notice;
 
   $("#active-files").innerHTML = Array.from(run.inFlight.values())
@@ -458,6 +491,7 @@ async function sendItems(items: Picked[], album: string | null): Promise<void> {
       forgetKey();
       return renderConnect("The laptop's code has changed. Enter the new code to reconnect.");
     }
+    selection = { items, album, ignored: 0 };
     return renderReview(err.message);
   }
 
@@ -469,13 +503,6 @@ async function sendItems(items: Picked[], album: string | null): Promise<void> {
     folder: created.folder,
     cancelled: false,
     fatal: null,
-    items: items.slice(),
-    queue,
-    workers: 0,
-    onIdle: null,
-    picking: null,
-    late: [],
-    closed: false,
     notice: "",
     uploads: new Map(),
     totalFiles: queue.length,
@@ -492,12 +519,17 @@ async function sendItems(items: Picked[], album: string | null): Promise<void> {
     wakeLock: null,
   };
   activeRun = run;
-  renderSending();
-  paintProgress();
+  // Don't cover the Next album screen if the person is naming one right now.
+  if (!nextSelection) renderSending();
   await keepScreenOn(run);
 
-  startWorkers(run);
-  await drain(run);
+  const worker = async () => {
+    while (queue.length > 0 && !run.cancelled && !run.fatal) {
+      const item = queue.shift() as Picked;
+      await sendOne(run, item);
+    }
+  };
+  await Promise.all(Array.from({ length: PARALLEL_UPLOADS }, worker));
 
   void run.wakeLock?.release().catch(() => undefined);
   if (run.cancelled) return;
@@ -510,7 +542,7 @@ async function sendItems(items: Picked[], album: string | null): Promise<void> {
     }
     run.lastError = run.fatal.message;
     // Everything not sent yet counts as failed so it can be retried.
-    run.failed.push(...run.queue);
+    run.failed.push(...queue);
   }
 
   try {
@@ -518,101 +550,11 @@ async function sendItems(items: Picked[], album: string | null): Promise<void> {
   } catch {
     // The summary below comes from this phone's own counts either way.
   }
-  run.closed = true;
-  if (run.late.length > 0 && !run.fatal) return sendItems(run.late, run.album);
-  renderDone(run);
-}
-
-/** Keep up to PARALLEL_UPLOADS uploads going while the queue has files. */
-function startWorkers(run: Run): void {
-  while (run.workers < PARALLEL_UPLOADS && run.queue.length > 0 && !run.cancelled && !run.fatal) {
-    run.workers += 1;
-    void (async () => {
-      while (run.queue.length > 0 && !run.cancelled && !run.fatal) {
-        await sendOne(run, run.queue.shift() as Picked);
-      }
-      run.workers -= 1;
-      if (run.workers === 0) {
-        const idle = run.onIdle;
-        run.onIdle = null;
-        idle?.();
-      }
-    })();
-  }
-}
-
-/** Wait until every file is sent and the Send more picker (if open) has closed. */
-async function drain(run: Run): Promise<void> {
-  for (;;) {
-    if (run.workers > 0) await new Promise<void>((resolve) => (run.onIdle = resolve));
-    else if (run.picking && !run.cancelled && !run.fatal) {
-      const picking = run.picking;
-      await picking;
-      // Also covers the timeout, where nothing else clears it.
-      if (run.picking === picking) run.picking = null;
-    } else return;
-    startWorkers(run);
-  }
-}
-
-function fileKey(item: Picked): string {
-  return `${item.name}|${item.file.size}|${item.file.lastModified}`;
-}
-
-/** Send more: add newly picked files to the send that is running. */
-async function addToRun(run: Run, picked: Picked[]): Promise<void> {
-  const known = new Set(run.items.map(fileKey));
-  const fresh: Picked[] = [];
-  for (const item of picked) {
-    const key = fileKey(item);
-    if (known.has(key)) continue;
-    known.add(key);
-    addSeq += 1;
-    fresh.push({ ...item, id: `a${addSeq}` });
-  }
-  const repeats = picked.length - fresh.length;
-  if (fresh.length === 0) {
-    run.notice = picked.length
-      ? `${picked.length === 1 ? "That file is" : "Those files are"} already in this send.`
-      : "There are no photos or videos in that selection.";
-    return schedulePaint();
-  }
-
-  try {
-    const added = await addFiles(
-      run.batchId,
-      fresh.map((item) => ({
-        id: item.id,
-        name: item.name,
-        dir: item.dir || null,
-        size: item.file.size,
-        lastModified: item.file.lastModified,
-      })),
-    );
-    if (run.cancelled) return;
-    const skip = new Set(added.skip);
-    const toSend = fresh.filter((item) => !skip.has(item.id));
-    run.items.push(...fresh);
-    run.queue.push(...toSend);
-    run.totalFiles += toSend.length;
-    run.totalBytes += totalBytes(toSend);
-    run.skipped += skip.size;
-    run.notice =
-      `${plural(fresh.length, "more file", "more files")} added` +
-      (repeats ? ` · ${repeats.toLocaleString()} already in this send` : "");
-    startWorkers(run);
-  } catch (error) {
-    const err = asApiError(error);
-    if (run.cancelled) return;
-    if (err.code === "batch_not_found") {
-      // The laptop closed this send a moment ago: send these to the same album next.
-      if (run.closed) void sendItems(fresh, run.album);
-      else run.late.push(...fresh);
-      return;
-    }
-    run.notice = `Couldn't add ${plural(fresh.length, "file", "files")}: ${err.message}`;
-  }
-  schedulePaint();
+  session.done.push(run);
+  const next = session.queue.shift();
+  if (next) return sendItems(next.items, next.album);
+  // Naming the next album: it starts from that screen instead.
+  if (!nextSelection) renderDone();
 }
 
 async function sendOne(run: Run, item: Picked): Promise<void> {
@@ -675,11 +617,8 @@ async function cancelRun(): Promise<void> {
   if (!run) return;
   run.cancelled = true;
   activeRun = null;
-  sendMoreTo = null;
-  pickingDone();
-  const idle = run.onIdle;
-  run.onIdle = null;
-  idle?.();
+  const waiting = session.queue.length;
+  session.queue = [];
   run.uploads.forEach((upload) => upload.abort());
   void run.wakeLock?.release().catch(() => undefined);
   try {
@@ -687,23 +626,37 @@ async function cancelRun(): Promise<void> {
   } catch {
     // The laptop drops unfinished parts on its own when the connection closes.
   }
-  renderHome(`Sending cancelled. ${plural(run.saved, "file", "files")} that finished ${run.saved === 1 ? "is" : "are"} on the laptop.`);
+  const saved = session.done.reduce((sum, done) => sum + done.saved, run.saved);
+  renderHome(
+    `Sending cancelled${waiting ? `, along with ${plural(waiting, "album", "albums")} that ${waiting === 1 ? "was" : "were"} waiting` : ""}. ` +
+      `${plural(saved, "file", "files")} that finished ${saved === 1 ? "is" : "are"} on the laptop.`,
+  );
 }
 
-function renderDone(run: Run): void {
-  const failed = run.failed.length;
+function renderDone(): void {
+  const runs = session.done;
+  if (runs.length === 0) return renderHome();
+  const saved = runs.reduce((sum, run) => sum + run.saved, 0);
+  const skipped = runs.reduce((sum, run) => sum + run.skipped, 0);
+  const failed = runs.reduce((sum, run) => sum + run.failed.length, 0);
+  const lastError = runs.map((run) => run.lastError).filter(Boolean).pop() ?? "";
+  const folders = Array.from(new Set(runs.map((run) => run.folder)));
   const ok = failed === 0;
-  const title = ok ? "All sent" : run.saved + run.skipped === 0 ? "Nothing was sent" : "Sent, with some problems";
+  const title = ok ? "All sent" : saved + skipped === 0 ? "Nothing was sent" : "Sent, with some problems";
+  const where =
+    folders.length === 1
+      ? `Saved in “${escape(folders[0])}” on ${escape(laptopName)}.`
+      : `Saved in ${folders.length} albums on ${escape(laptopName)}: ${folders.map((f) => `“${escape(f)}”`).join(", ")}.`;
   show(
     `<div class="status-icon ${ok ? "ok" : "warn"}">${icon(ok ? "check" : "alert", 28)}</div>
      <h1>${title}</h1>
-     <p class="lead">Saved in “${escape(run.folder)}” on ${escape(laptopName)}.</p>
+     <p class="lead">${where}</p>
      <dl class="stats">
-       <div><dt>Sent</dt><dd>${run.saved.toLocaleString()}</dd></div>
-       <div><dt>Already there</dt><dd>${run.skipped.toLocaleString()}</dd></div>
+       <div><dt>Sent</dt><dd>${saved.toLocaleString()}</dd></div>
+       <div><dt>Already there</dt><dd>${skipped.toLocaleString()}</dd></div>
        <div class="${failed ? "has-failed" : ""}"><dt>Failed</dt><dd>${failed.toLocaleString()}</dd></div>
      </dl>
-     ${failed && run.lastError ? `<p class="error" role="alert">${escape(run.lastError)}</p>` : ""}`,
+     ${failed && lastError ? `<p class="error" role="alert">${escape(lastError)}</p>` : ""}`,
     failed
       ? `<button class="btn primary" id="retry-failed" type="button">${icon("retry", 18)} Retry ${plural(failed, "file", "files")}</button>
          <button class="btn ghost" id="more" type="button">Send something else</button>`
@@ -711,8 +664,12 @@ function renderDone(run: Run): void {
   );
   $("#more").addEventListener("click", () => renderHome());
   app.querySelector("#retry-failed")?.addEventListener("click", () => {
-    selection = { items: run.failed, album: run.album, ignored: 0 };
-    void sendItems(run.failed, run.album);
+    // Each album's failed files go back to their own album, one after another.
+    const retry = runs.filter((run) => run.failed.length > 0);
+    session = { done: [], queue: retry.slice(1).map((run) => ({ items: run.failed, album: run.album })) };
+    const first = retry[0];
+    selection = { items: first.failed, album: first.album, ignored: 0 };
+    void sendItems(first.failed, first.album);
   });
 }
 
@@ -746,8 +703,7 @@ async function boot(): Promise<void> {
 pickBrowse.addEventListener("change", () => onPicked(pickBrowse));
 // Fired when the picker is closed without choosing (Chrome 113+, Safari 16.4+).
 pickBrowse.addEventListener("cancel", () => {
-  sendMoreTo = null;
-  pickingDone();
+  pickingMore = false;
 });
 window.addEventListener("beforeunload", (event) => {
   if (activeRun) event.preventDefault();

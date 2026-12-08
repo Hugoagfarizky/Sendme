@@ -539,7 +539,7 @@ h1 {
   font-variant-numeric: tabular-nums;
 }
 
-/* "12 more files added" after Send more: says what happened, then stays quiet. */
+/* "Bali 2026 is next in line" after Send more. */
 .progress-notice {
   margin: 10px 0 0;
   font-size: 14px;
@@ -557,6 +557,17 @@ h1 {
   margin: 16px 0 0;
   padding: 0;
   list-style: none;
+}
+
+.list-title {
+  margin: 24px 0 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.file-list.queued {
+  margin-top: 8px;
 }
 
 .file-list li {

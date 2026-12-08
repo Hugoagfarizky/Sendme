@@ -38,16 +38,6 @@ pub enum Event {
         skip_count: usize,
         skip_bytes: u64,
     },
-    /// The phone added more files to a running batch ("Send more"). Counts are
-    /// the added files only; add them to the batch's totals.
-    #[serde(rename = "batch:grown")]
-    BatchGrown {
-        batch_id: String,
-        added_files: usize,
-        added_bytes: u64,
-        skip_count: usize,
-        skip_bytes: u64,
-    },
     #[serde(rename = "file:progress")]
     FileProgress {
         batch_id: String,
