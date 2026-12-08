@@ -127,8 +127,9 @@ body {
   position: absolute;
   top: 0;
   right: 0;
-  width: 150px;
-  height: 120px;
+  /* Stays above the subtitle, which runs almost to the card's right edge. */
+  width: 80px;
+  height: 64px;
   z-index: -1;
   pointer-events: none;
   opacity: 0.22;
