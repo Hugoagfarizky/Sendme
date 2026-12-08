@@ -361,3 +361,39 @@ async fn five_wrong_codes_replace_the_code() {
     assert_ne!(h.receiver.pair_code(), code);
     assert!(h.events().iter().any(|e| matches!(e, Event::PairCodeChanged { .. })));
 }
+
+#[tokio::test]
+async fn send_more_adds_files_to_a_running_batch() {
+    let h = Harness::new();
+    let (_, batch) = h.post_json("/api/batches", manifest(Some("Trip"), &[("f0", "a.jpg", None, 3)])).await;
+    let id = batch["batchId"].as_str().unwrap();
+    h.upload(id, "f0", b"aaa").await;
+
+    // An old copy of c.jpg is already on the laptop, so it is skipped straight away.
+    std::fs::write(h.save_root().join("Trip").join("c.jpg"), b"ccc").unwrap();
+    let more = json!({ "files": manifest(None, &[("f1", "b.jpg", None, 2), ("f2", "c.jpg", None, 3)])["files"] });
+    let (status, added) = h.post_json(&format!("/api/batches/{id}/files"), more.clone()).await;
+    assert_eq!(status, StatusCode::OK, "{added}");
+    assert_eq!(added["skip"], json!(["f2"]));
+    assert!(h.events().iter().any(|e| matches!(
+        e,
+        Event::BatchGrown { added_files: 2, added_bytes: 5, skip_count: 1, skip_bytes: 3, .. }
+    )));
+
+    // The same ids again are refused, and nothing is overwritten.
+    let (status, body) = h.post_json(&format!("/api/batches/{id}/files"), more).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(body["error"], "duplicate_file_id");
+
+    let (status, body) = h.upload(id, "f1", b"bb").await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["path"], "Trip/b.jpg");
+    let (_, summary) = h.post_json(&format!("/api/batches/{id}/finish"), json!({})).await;
+    assert_eq!(summary, json!({ "folder": "Trip", "saved": 2, "skipped": 1, "failed": 0 }));
+
+    // A finished batch can't grow; the phone starts a new one instead.
+    let late = json!({ "files": manifest(None, &[("f3", "d.jpg", None, 1)])["files"] });
+    let (status, body) = h.post_json(&format!("/api/batches/{id}/files"), late).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    assert_eq!(body["error"], "batch_not_found");
+}

@@ -539,6 +539,18 @@ h1 {
   font-variant-numeric: tabular-nums;
 }
 
+/* "12 more files added" after Send more: says what happened, then stays quiet. */
+.progress-notice {
+  margin: 10px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--on-hero);
+}
+
+.progress-notice:empty {
+  display: none;
+}
+
 .file-list {
   display: grid;
   gap: 8px;

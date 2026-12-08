@@ -1,6 +1,7 @@
 import "./style.css";
 import {
   ApiError,
+  addFiles,
   cancelBatch,
   createBatch,
   finishBatch,
@@ -43,6 +44,14 @@ let device = "";
 let laptopName = "your laptop";
 let selection: Selection | null = null;
 let activeRun: Run | null = null;
+/** Ids for files added with Send more ("a1", "a2"…), never clashing with a pick's "f0"… */
+let addSeq = 0;
+/**
+ * Set while the picker is open for Send more. If the send finishes before the
+ * person comes back, the files they pick go out as a new send to the same album.
+ */
+let sendMoreTo: { album: string | null } | null = null;
+let endPicking: (() => void) | null = null;
 
 // ------------------------------------------------------------------ helpers
 
@@ -187,6 +196,7 @@ function homeHint(): string {
 }
 
 function renderHome(message = ""): void {
+  sendMoreTo = null;
   show(
     `<h1>Send to <span class="nowrap">${escape(laptopName)}</span></h1>
      ${message ? `<p class="notice">${escape(message)}</p>` : `<p class="lead">Full quality, original dates. Nothing goes through the internet.</p>`}
@@ -234,9 +244,24 @@ function renderRename(): void {
 }
 
 function onPicked(input: HTMLInputElement): void {
-  if (!input.files || input.files.length === 0) return;
-  selection = fromFileList(input.files);
+  if (!input.files || input.files.length === 0) return pickingDone();
+  const picked = fromFileList(input.files);
   input.value = "";
+  if (sendMoreTo) {
+    const target = sendMoreTo;
+    sendMoreTo = null;
+    if (activeRun && !activeRun.cancelled) {
+      void addToRun(activeRun, picked.items).finally(pickingDone);
+    } else if (picked.items.length > 0) {
+      // The first send finished while the picker was open: same album, new send.
+      pickingDone();
+      void sendItems(picked.items, target.album);
+    } else {
+      pickingDone();
+    }
+    return;
+  }
+  selection = picked;
   if (selection.items.length === 0) {
     renderHome("There are no photos or videos in that selection.");
     return;
@@ -290,6 +315,17 @@ interface Run {
   folder: string;
   cancelled: boolean;
   fatal: ApiError | null;
+  /** Every file in this send, to spot ones picked twice with Send more. */
+  items: Picked[];
+  queue: Picked[];
+  workers: number;
+  onIdle: (() => void) | null;
+  /** Resolves when the Send more picker closes, so the send waits for it. */
+  picking: Promise<void> | null;
+  /** Files added after the laptop had already closed this send. */
+  late: Picked[];
+  closed: boolean;
+  notice: string;
   uploads: Map<string, Upload>;
   totalFiles: number;
   totalBytes: number;
@@ -320,12 +356,36 @@ function renderSending(): void {
          <div class="bar-fill" id="bar-fill"></div>
        </div>
        <p class="progress-detail" id="detail">Getting ready…</p>
+       <p class="progress-notice" id="notice" aria-live="polite"></p>
      </div>
      <ul class="file-list" id="active-files" aria-label="Sending now"></ul>
      <p class="hint">Keep this screen open until sending finishes.</p>`,
-    `<button class="btn secondary" id="cancel" type="button">Cancel</button>`,
+    `<button class="btn secondary" id="send-more" type="button">${icon("plus", 20)} Send more</button>
+     <button class="btn ghost" id="cancel" type="button">Cancel</button>`,
   );
+  $("#send-more").addEventListener("click", () => {
+    const run = activeRun;
+    if (!run) return;
+    sendMoreTo = { album: run.album };
+    run.picking = new Promise<void>((resolve) => {
+      // Older browsers don't say when the picker is dismissed: stop waiting eventually.
+      const timer = setTimeout(resolve, 120_000);
+      endPicking = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+    });
+    schedulePaint();
+    pickBrowse.click();
+  });
   $("#cancel").addEventListener("click", () => void cancelRun());
+}
+
+function pickingDone(): void {
+  endPicking?.();
+  endPicking = null;
+  if (activeRun) activeRun.picking = null;
+  schedulePaint();
 }
 
 function paintProgress(): void {
@@ -355,7 +415,9 @@ function paintProgress(): void {
   if (speed > 0) parts.push(`${formatBytes(speed)}/s`);
   if (Number.isFinite(left)) parts.push(`${formatDuration(left)} left`);
   if (run.skipped) parts.push(`${run.skipped.toLocaleString()} already on the laptop`);
-  $("#detail").textContent = parts.join(" · ");
+  const waiting = run.picking && run.workers === 0 && run.queue.length === 0;
+  $("#detail").textContent = waiting ? "Waiting for you to choose more files…" : parts.join(" · ");
+  $("#notice").textContent = run.notice;
 
   $("#active-files").innerHTML = Array.from(run.inFlight.values())
     .map((f) => {
@@ -407,6 +469,14 @@ async function sendItems(items: Picked[], album: string | null): Promise<void> {
     folder: created.folder,
     cancelled: false,
     fatal: null,
+    items: items.slice(),
+    queue,
+    workers: 0,
+    onIdle: null,
+    picking: null,
+    late: [],
+    closed: false,
+    notice: "",
     uploads: new Map(),
     totalFiles: queue.length,
     totalBytes: totalBytes(queue),
@@ -426,13 +496,8 @@ async function sendItems(items: Picked[], album: string | null): Promise<void> {
   paintProgress();
   await keepScreenOn(run);
 
-  const worker = async () => {
-    while (queue.length > 0 && !run.cancelled && !run.fatal) {
-      const item = queue.shift() as Picked;
-      await sendOne(run, item);
-    }
-  };
-  await Promise.all(Array.from({ length: PARALLEL_UPLOADS }, worker));
+  startWorkers(run);
+  await drain(run);
 
   void run.wakeLock?.release().catch(() => undefined);
   if (run.cancelled) return;
@@ -445,7 +510,7 @@ async function sendItems(items: Picked[], album: string | null): Promise<void> {
     }
     run.lastError = run.fatal.message;
     // Everything not sent yet counts as failed so it can be retried.
-    run.failed.push(...queue);
+    run.failed.push(...run.queue);
   }
 
   try {
@@ -453,7 +518,101 @@ async function sendItems(items: Picked[], album: string | null): Promise<void> {
   } catch {
     // The summary below comes from this phone's own counts either way.
   }
+  run.closed = true;
+  if (run.late.length > 0 && !run.fatal) return sendItems(run.late, run.album);
   renderDone(run);
+}
+
+/** Keep up to PARALLEL_UPLOADS uploads going while the queue has files. */
+function startWorkers(run: Run): void {
+  while (run.workers < PARALLEL_UPLOADS && run.queue.length > 0 && !run.cancelled && !run.fatal) {
+    run.workers += 1;
+    void (async () => {
+      while (run.queue.length > 0 && !run.cancelled && !run.fatal) {
+        await sendOne(run, run.queue.shift() as Picked);
+      }
+      run.workers -= 1;
+      if (run.workers === 0) {
+        const idle = run.onIdle;
+        run.onIdle = null;
+        idle?.();
+      }
+    })();
+  }
+}
+
+/** Wait until every file is sent and the Send more picker (if open) has closed. */
+async function drain(run: Run): Promise<void> {
+  for (;;) {
+    if (run.workers > 0) await new Promise<void>((resolve) => (run.onIdle = resolve));
+    else if (run.picking && !run.cancelled && !run.fatal) {
+      const picking = run.picking;
+      await picking;
+      // Also covers the timeout, where nothing else clears it.
+      if (run.picking === picking) run.picking = null;
+    } else return;
+    startWorkers(run);
+  }
+}
+
+function fileKey(item: Picked): string {
+  return `${item.name}|${item.file.size}|${item.file.lastModified}`;
+}
+
+/** Send more: add newly picked files to the send that is running. */
+async function addToRun(run: Run, picked: Picked[]): Promise<void> {
+  const known = new Set(run.items.map(fileKey));
+  const fresh: Picked[] = [];
+  for (const item of picked) {
+    const key = fileKey(item);
+    if (known.has(key)) continue;
+    known.add(key);
+    addSeq += 1;
+    fresh.push({ ...item, id: `a${addSeq}` });
+  }
+  const repeats = picked.length - fresh.length;
+  if (fresh.length === 0) {
+    run.notice = picked.length
+      ? `${picked.length === 1 ? "That file is" : "Those files are"} already in this send.`
+      : "There are no photos or videos in that selection.";
+    return schedulePaint();
+  }
+
+  try {
+    const added = await addFiles(
+      run.batchId,
+      fresh.map((item) => ({
+        id: item.id,
+        name: item.name,
+        dir: item.dir || null,
+        size: item.file.size,
+        lastModified: item.file.lastModified,
+      })),
+    );
+    if (run.cancelled) return;
+    const skip = new Set(added.skip);
+    const toSend = fresh.filter((item) => !skip.has(item.id));
+    run.items.push(...fresh);
+    run.queue.push(...toSend);
+    run.totalFiles += toSend.length;
+    run.totalBytes += totalBytes(toSend);
+    run.skipped += skip.size;
+    run.notice =
+      `${plural(fresh.length, "more file", "more files")} added` +
+      (repeats ? ` · ${repeats.toLocaleString()} already in this send` : "");
+    startWorkers(run);
+  } catch (error) {
+    const err = asApiError(error);
+    if (run.cancelled) return;
+    if (err.code === "batch_not_found") {
+      // The laptop closed this send a moment ago: send these to the same album next.
+      if (run.closed) void sendItems(fresh, run.album);
+      else run.late.push(...fresh);
+      return;
+    }
+    run.notice = `Couldn't add ${plural(fresh.length, "file", "files")}: ${err.message}`;
+  }
+  schedulePaint();
 }
 
 async function sendOne(run: Run, item: Picked): Promise<void> {
@@ -516,6 +675,11 @@ async function cancelRun(): Promise<void> {
   if (!run) return;
   run.cancelled = true;
   activeRun = null;
+  sendMoreTo = null;
+  pickingDone();
+  const idle = run.onIdle;
+  run.onIdle = null;
+  idle?.();
   run.uploads.forEach((upload) => upload.abort());
   void run.wakeLock?.release().catch(() => undefined);
   try {
@@ -580,6 +744,11 @@ async function boot(): Promise<void> {
 }
 
 pickBrowse.addEventListener("change", () => onPicked(pickBrowse));
+// Fired when the picker is closed without choosing (Chrome 113+, Safari 16.4+).
+pickBrowse.addEventListener("cancel", () => {
+  sendMoreTo = null;
+  pickingDone();
+});
 window.addEventListener("beforeunload", (event) => {
   if (activeRun) event.preventDefault();
 });

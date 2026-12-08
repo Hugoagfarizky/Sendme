@@ -40,6 +40,11 @@ export interface BatchCreated {
   freeBytes: number | null;
 }
 
+export interface FilesAdded {
+  skip: string[];
+  freeBytes: number | null;
+}
+
 export interface UploadResult {
   status: "saved" | "skipped";
   path: string;
@@ -104,6 +109,8 @@ export const pair = (code: string) => request<PairResult>("POST", "/api/pair", {
 export const hello = () => request<Hello>("GET", "/api/hello");
 export const createBatch = (album: string | null, files: ManifestFile[]) =>
   request<BatchCreated>("POST", "/api/batches", { device: deviceName, album, files });
+export const addFiles = (batchId: string, files: ManifestFile[]) =>
+  request<FilesAdded>("POST", `/api/batches/${encodeURIComponent(batchId)}/files`, { files });
 export const finishBatch = (batchId: string) =>
   request<BatchSummary>("POST", `/api/batches/${encodeURIComponent(batchId)}/finish`, {});
 export const cancelBatch = (batchId: string) =>

@@ -114,7 +114,8 @@ struct Batch {
     folder: String,
     dir: PathBuf,
     save_root: PathBuf,
-    files: HashMap<String, ManifestFile>,
+    /// Grows when the phone adds more files while the batch is running.
+    files: Mutex<HashMap<String, Arc<ManifestFile>>>,
     cancelled: AtomicBool,
     progress: Mutex<BatchProgress>,
 }
@@ -144,6 +145,98 @@ impl Batch {
             .to_string_lossy()
             .replace('\\', "/")
     }
+
+    fn file(&self, id: &str) -> Option<Arc<ManifestFile>> {
+        self.files.lock().expect("files lock").get(id).cloned()
+    }
+
+    /// Which of `files` are already on the laptop, and how many bytes the rest need.
+    fn plan(&self, files: &[(String, Arc<ManifestFile>)]) -> Plan {
+        let mut plan = Plan::default();
+        for (id, file) in files {
+            let target = self.target(file);
+            if storage::check_existing(&target, file.size) == Existing::SameSize {
+                plan.skip.push((id.clone(), self.display_path(&target)));
+                plan.skip_bytes += file.size;
+            } else {
+                plan.needed += file.size;
+            }
+        }
+        plan.skip.sort();
+        plan
+    }
+
+    /// Add planned files to the batch; skipped ones count as done straight away.
+    /// Refuses ids already in the batch (two "Send more" calls racing).
+    fn admit(&self, files: Vec<(String, Arc<ManifestFile>)>, plan: &Plan) -> Result<(), ApiError> {
+        {
+            let mut current = self.files.lock().expect("files lock");
+            if files.iter().any(|(id, _)| current.contains_key(id)) {
+                return Err(ApiError::bad_request("duplicate_file_id", "Some of these files were already added."));
+            }
+            current.extend(files);
+        }
+        let mut progress = self.progress.lock().expect("progress lock");
+        for (id, path) in &plan.skip {
+            progress.done.insert(id.clone(), (FileStatus::Skipped, path.clone()));
+        }
+        Ok(())
+    }
+}
+
+#[derive(Default)]
+struct Plan {
+    /// File id and display path of files already on the laptop.
+    skip: Vec<(String, String)>,
+    skip_bytes: u64,
+    needed: u64,
+}
+
+impl Plan {
+    fn skip_ids(&self) -> Vec<String> {
+        self.skip.iter().map(|(id, _)| id.clone()).collect()
+    }
+}
+
+/// Validate and clean a phone's file list. `taken` holds ids already in the batch.
+fn parse_files(
+    new: Vec<NewFile>,
+    taken: &HashMap<String, Arc<ManifestFile>>,
+) -> Result<Vec<(String, Arc<ManifestFile>)>, ApiError> {
+    let mut seen = HashSet::with_capacity(new.len());
+    let mut out = Vec::with_capacity(new.len());
+    for file in new {
+        if file.id.is_empty() || file.id.len() > MAX_ID_LEN {
+            return Err(ApiError::bad_request("bad_file_id", "Every file needs a short id."));
+        }
+        if taken.contains_key(&file.id) || !seen.insert(file.id.clone()) {
+            return Err(ApiError::bad_request("duplicate_file_id", format!("File id {} appears twice.", file.id)));
+        }
+        let entry = ManifestFile {
+            name: sanitize::file_name(&file.name),
+            dirs: sanitize::dir_components(file.dir.as_deref().unwrap_or("")),
+            size: file.size,
+            last_modified_ms: file.last_modified,
+        };
+        out.push((file.id, Arc::new(entry)));
+    }
+    Ok(out)
+}
+
+/// Free space on the save drive, refusing when `needed` doesn't fit.
+fn check_space(save_root: &Path, needed: u64) -> Result<Option<u64>, ApiError> {
+    std::fs::create_dir_all(save_root).map_err(ApiError::io)?;
+    let free_bytes = fs4::available_space(save_root).ok();
+    if let Some(free) = free_bytes {
+        if needed > free {
+            return Err(ApiError::new(
+                StatusCode::INSUFFICIENT_STORAGE,
+                "not_enough_space",
+                format!("The laptop needs {} more free space for these files.", human_bytes(needed - free)),
+            ));
+        }
+    }
+    Ok(free_bytes)
 }
 
 // ---------------------------------------------------------------- errors
@@ -185,6 +278,7 @@ pub fn router(receiver: Arc<Receiver>) -> Router {
         .route("/batches", post(create_batch))
         .route("/batches/{batch_id}", axum::routing::delete(cancel_batch))
         .route("/batches/{batch_id}/finish", post(finish_batch))
+        .route("/batches/{batch_id}/files", post(add_files))
         .route("/batches/{batch_id}/files/{file_id}", put(upload_file))
         .layer(middleware::from_fn_with_state(receiver.clone(), require_key))
         // Manifests for big albums are larger than axum's 2 MB default.
@@ -437,67 +531,24 @@ async fn create_batch(
     let folder = storage::batch_folder_name(request.album.as_deref(), &device, today);
     let dir = config.save_root.join(&folder);
 
-    let mut files = HashMap::with_capacity(request.files.len());
-    for file in request.files {
-        if file.id.is_empty() || file.id.len() > MAX_ID_LEN {
-            return Err(ApiError::bad_request("bad_file_id", "Every file needs a short id."));
-        }
-        let entry = ManifestFile {
-            name: sanitize::file_name(&file.name),
-            dirs: sanitize::dir_components(file.dir.as_deref().unwrap_or("")),
-            size: file.size,
-            last_modified_ms: file.last_modified,
-        };
-        if files.insert(file.id.clone(), entry).is_some() {
-            return Err(ApiError::bad_request("duplicate_file_id", format!("File id {} appears twice.", file.id)));
-        }
-    }
-
+    let files = parse_files(request.files, &HashMap::new())?;
     let batch_id = auth::new_key()[..12].to_string();
-    let mut progress = BatchProgress::default();
-    let mut needed: u64 = 0;
-    let mut skip_bytes: u64 = 0;
-    let mut skip = Vec::new();
     let batch = Batch {
         id: batch_id.clone(),
         folder: folder.clone(),
         dir,
         save_root: config.save_root.clone(),
-        files,
+        files: Mutex::new(HashMap::new()),
         cancelled: AtomicBool::new(false),
         progress: Mutex::new(BatchProgress::default()),
     };
-    for (id, file) in &batch.files {
-        let target = batch.target(file);
-        if storage::check_existing(&target, file.size) == Existing::SameSize {
-            progress.done.insert(id.clone(), (FileStatus::Skipped, batch.display_path(&target)));
-            skip.push(id.clone());
-            skip_bytes += file.size;
-        } else {
-            needed += file.size;
-        }
-    }
-    skip.sort();
+    let plan = batch.plan(&files);
+    let free_bytes = check_space(&config.save_root, plan.needed)?;
 
-    std::fs::create_dir_all(&config.save_root).map_err(ApiError::io)?;
-    let free_bytes = fs4::available_space(&config.save_root).ok();
-    if let Some(free) = free_bytes {
-        if needed > free {
-            return Err(ApiError::new(
-                StatusCode::INSUFFICIENT_STORAGE,
-                "not_enough_space",
-                format!(
-                    "The laptop needs {} more free space for these files.",
-                    human_bytes(needed - free)
-                ),
-            ));
-        }
-    }
-
-    let total_bytes = batch.files.values().map(|f| f.size).sum();
-    let file_count = batch.files.len();
+    let file_count = files.len();
+    let total_bytes = files.iter().map(|(_, f)| f.size).sum();
+    batch.admit(files, &plan)?;
     let dir = batch.dir.to_string_lossy().into_owned();
-    *batch.progress.lock().expect("progress lock") = progress;
     receiver.batches.lock().expect("batches lock").insert(batch_id.clone(), Arc::new(batch));
     receiver.emit(Event::BatchStarted {
         batch_id: batch_id.clone(),
@@ -506,11 +557,69 @@ async fn create_batch(
         dir,
         file_count,
         total_bytes,
-        skip_count: skip.len(),
-        skip_bytes,
+        skip_count: plan.skip.len(),
+        skip_bytes: plan.skip_bytes,
     });
 
+    let skip = plan.skip_ids();
     Ok(Json(BatchCreated { batch_id, folder, skip, free_bytes }))
+}
+
+#[derive(Deserialize)]
+struct MoreFiles {
+    files: Vec<NewFile>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct FilesAdded {
+    skip: Vec<String>,
+    free_bytes: Option<u64>,
+}
+
+/// "Send more": the phone adds files to a batch that is still sending, so they
+/// land in the same album and the laptop keeps showing one transfer.
+async fn add_files(
+    State(receiver): State<Arc<Receiver>>,
+    UrlPath(batch_id): UrlPath<String>,
+    payload: Result<Json<MoreFiles>, JsonRejection>,
+) -> Result<Json<FilesAdded>, ApiError> {
+    let Json(request) = payload.map_err(|rejection| {
+        ApiError::new(rejection.status(), "bad_manifest", format!("The file list couldn't be read: {}", rejection.body_text()))
+    })?;
+    if request.files.is_empty() {
+        return Err(ApiError::bad_request("no_files", "Choose at least one photo or video."));
+    }
+    let batch = receiver.batch(&batch_id)?;
+    if batch.cancelled.load(Ordering::SeqCst) {
+        return Err(cancelled());
+    }
+
+    let files = {
+        let current = batch.files.lock().expect("files lock");
+        if current.len() + request.files.len() > MAX_FILES_PER_BATCH {
+            return Err(ApiError::bad_request(
+                "too_many_files",
+                format!("Send at most {MAX_FILES_PER_BATCH} files at once."),
+            ));
+        }
+        parse_files(request.files, &current)?
+    };
+    let plan = batch.plan(&files);
+    let free_bytes = check_space(&batch.save_root, plan.needed)?;
+
+    let added_files = files.len();
+    let added_bytes = files.iter().map(|(_, f)| f.size).sum();
+    batch.admit(files, &plan)?;
+    receiver.emit(Event::BatchGrown {
+        batch_id,
+        added_files,
+        added_bytes,
+        skip_count: plan.skip.len(),
+        skip_bytes: plan.skip_bytes,
+    });
+
+    Ok(Json(FilesAdded { skip: plan.skip_ids(), free_bytes }))
 }
 
 #[derive(Serialize)]
@@ -530,8 +639,7 @@ async fn upload_file(
         return Err(cancelled());
     }
     let file = batch
-        .files
-        .get(&file_id)
+        .file(&file_id)
         .ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "file_not_found", "This file isn't part of the transfer."))?;
 
     {
@@ -545,7 +653,7 @@ async fn upload_file(
         progress.failed.remove(&file_id);
     }
 
-    let result = receive_file(&receiver, &batch, &file_id, file, &headers, body).await;
+    let result = receive_file(&receiver, &batch, &file_id, &file, &headers, body).await;
 
     let mut progress = batch.progress.lock().expect("progress lock");
     progress.active.remove(&file_id);
@@ -707,11 +815,12 @@ async fn finish_batch(
     UrlPath(batch_id): UrlPath<String>,
 ) -> Result<Json<BatchSummary>, ApiError> {
     let batch = receiver.batch(&batch_id)?;
+    let file_count = batch.files.lock().expect("files lock").len();
     let summary = {
         let progress = batch.progress.lock().expect("progress lock");
         let saved = progress.done.values().filter(|(s, _)| *s == FileStatus::Saved).count();
         let skipped = progress.done.values().filter(|(s, _)| *s == FileStatus::Skipped).count();
-        BatchSummary { folder: batch.folder.clone(), saved, skipped, failed: batch.files.len() - saved - skipped }
+        BatchSummary { folder: batch.folder.clone(), saved, skipped, failed: file_count.saturating_sub(saved + skipped) }
     };
     receiver.batches.lock().expect("batches lock").remove(&batch_id);
     receiver.emit(Event::BatchFinished {

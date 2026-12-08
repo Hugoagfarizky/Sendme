@@ -83,6 +83,14 @@ impl History {
                 );
                 None
             }
+            Event::BatchGrown { batch_id, added_files, added_bytes, skip_count, .. } => {
+                if let Some(run) = self.running.get_mut(batch_id) {
+                    run.file_count += added_files;
+                    run.total_bytes += added_bytes;
+                    run.skipped += skip_count;
+                }
+                None
+            }
             Event::FileDone { batch_id, file_id, status, .. } => {
                 if let Some(run) = self.running.get_mut(batch_id) {
                     run.failed.remove(file_id);

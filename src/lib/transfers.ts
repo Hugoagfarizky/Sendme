@@ -177,6 +177,17 @@ export function reduceBatches(batches: Batch[], event: ReceiverEvent, now = Date
   let next: Batch;
 
   switch (event.type) {
+    case "batch:grown":
+      // "Send more" on the phone: same album, bigger totals.
+      next = {
+        ...batch,
+        fileCount: batch.fileCount + event.addedFiles,
+        totalBytes: batch.totalBytes + event.addedBytes,
+        skipCount: batch.skipCount + event.skipCount,
+        skipBytes: batch.skipBytes + event.skipBytes,
+        lastEventAt: now,
+      };
+      break;
     case "file:progress":
       next = withFile(
         batch,
