@@ -9,7 +9,7 @@ description: Phone-to-laptop photo and video transfer over local WiFi. Blue memb
 
 ## Overview
 
-**Thesis: a calm receiving desk.** The laptop window is a desk where things arrive: one royal-to-navy card wearing the logo tile holds the QR code like a doorway, and everything else is a quieter tone of the same blue, so arriving files and their progress are the only motion on screen. The phone page is the same desk at hand scale: one decision per screen, one big action under the thumb.
+**Thesis: a calm receiving desk.** The laptop window is a desk where things arrive: one royal-to-navy card wearing the logo tile holds the QR code like a doorway, and everything else is warm, quiet neutral (ivory by day, charcoal by night), so the blue card and arriving files and their progress are the only motion on screen. The phone page is the same desk at hand scale: one decision per screen, one big action under the thumb.
 
 **Family, not a new world.** Sendme is the blue member of the family. It inherits the grammar of Kairo's *Amber Bento*: a softly glowing canvas, rounded bento cards, one hero card painted in the brand tone, light and dark themes driven by `light-dark()`, Segoe UI Variable, and brand-tinted shadows. Only the hue changes: amber becomes the navy-blue of the Ribbon S tile. This was the user's call ("samakan" with Kairo, Vaulty and Nexo), so no separate visual-direction round was run.
 
@@ -23,9 +23,9 @@ description: Phone-to-laptop photo and video transfer over local WiFi. Blue memb
 
 ## Colors
 
-**Strategy: Committed, one hue.** Every surface is a tone of the Ribbon S blue, so the window reads as the logo's world rather than a grey app with a blue logo (the user's call: "satu vibes dengan logonya", "pakai warna biru tapi tonenya beda-beda"). Tones step by role: the canvas is the deepest (dark) or palest (light) blue, cards sit one step away from it, tiles one more, and the QR doorway wears the logo tile's own gradient. Blue means *Sendme / in progress*. Green means *saved*. Red means *failed*. Grey-blue (`--text-muted`) means *skipped / already on laptop*.
+**Strategy: Restrained, one blue field on warm neutrals.** The QR doorway wears the logo tile's own gradient; every other surface is a warm neutral in the manner of Claude's own app (the user's call, 2026-12-08: keep the blue QR card, "bagian lainnya kasi warna seperti claude system dark mode"). Ivory by day, warm charcoal by night, never cool grey. Tones step by role: the canvas is the deepest (dark) or dimmest (light), cards sit one step away from it, tiles one more. Blue means *Sendme / in progress*. Green means *saved*. Red means *failed*. Warm grey (`--text-muted`) means *skipped / already on laptop*.
 
-Contrast checked (WCAG AA): muted text ≥ 4.9:1 on cards and tiles in both themes, hero muted text 4.7:1 at the gradient's brightest corner.
+Contrast checked (WCAG AA): muted text ≥ 4.7:1 on cards and tiles in both themes, hero muted text 4.7:1 at the gradient's brightest corner.
 
 ### Primary (brand blue, from the Ribbon S)
 | Token | Light | Dark | Role |
@@ -46,19 +46,19 @@ Contrast checked (WCAG AA): muted text ≥ 4.9:1 on cards and tiles in both them
 | `--hero-warning-dot` / `--hero-saved-dot` / `--hero-failed-dot` | `#FBBF24` / `#34D399` / `#FCA5A5` |
 | `--shadow-hero` | `0 18px 40px -18px rgba(29,78,216,.55)` light / `0 18px 44px -16px rgba(0,0,0,.7)` dark |
 
-### Blue tones (surfaces and text)
+### Warm neutrals (surfaces and text)
 | Token | Light | Dark |
 |---|---|---|
-| `--canvas-bg` | `#DCE7FB` | `#07112A` |
-| `--canvas-glow-1` | `rgba(255,255,255,.9)` | `rgba(59,130,246,.13)` |
-| `--canvas-glow-2` | `rgba(29,78,216,.16)` | `rgba(29,78,216,.2)` |
-| `--surface-card` | `#F7FAFF` | `#0E1B3E` |
-| `--surface-subtle` | `#EBF2FE` | `#13234D` |
-| `--surface-tile` / `-hover` | `#DDE8FD` / `#CBDCFB` | `#1A2D5C` / `#22386F` |
-| `--text-primary` | `#0B1B45` | `#EAF1FF` |
-| `--text-secondary` | `#3A4F83` | `#AABFE9` |
-| `--text-muted` | `#4D6194` | `#869DCC` |
-| `--border-subtle` / `-strong` | `rgba(15,42,107,.09)` / `.2` | `rgba(147,197,253,.1)` / `.22` |
+| `--canvas-bg` | `#F0EEE6` | `#1A1918` |
+| `--canvas-glow-1` | `rgba(255,255,255,.55)` | `rgba(255,255,255,.025)` |
+| `--canvas-glow-2` | `transparent` | `transparent` |
+| `--surface-card` | `#FAF9F5` | `#262624` |
+| `--surface-subtle` | `#F5F4ED` | `#2C2B29` |
+| `--surface-tile` / `-hover` | `#E8E6DC` / `#DEDCD1` | `#30302E` / `#3A3936` |
+| `--text-primary` | `#141413` | `#FAF9F5` |
+| `--text-secondary` | `#3D3D3A` | `#C2C0B6` |
+| `--text-muted` | `#65645E` | `#9C9A92` |
+| `--border-subtle` / `-strong` | `rgba(31,30,29,.1)` / `.2` | `rgba(222,220,209,.1)` / `.2` |
 
 The phone page (`phone/src/style.css`) uses the same values under shorter names (`--canvas`, `--card`, `--tile`, `--hero`…), and its progress card wears the same gradient.
 
@@ -71,8 +71,8 @@ The phone page (`phone/src/style.css`) uses the same values under shorter names 
 | `--status-failed` | `#DC2626` | `#F87171` | Failed file or batch |
 
 ### Named Rules
-- **One gradient field.** Only the QR/hero card (and the phone's progress card) wears the logo gradient. Other cards are flat blue tones. Two gradient cards make neither one the doorway.
-- **Blue is the world, bright blue is motion.** Surfaces are quiet blue tones; the saturated accent appears only while something is moving or can be pressed. A finished row turns green or grey-blue.
+- **One gradient field.** Only the QR/hero card (and the phone's progress card) wears the logo gradient. Other cards are flat warm neutrals. Two gradient cards make neither one the doorway.
+- **Neutral is the desk, blue is the doorway and motion.** Surfaces are warm neutrals; blue appears on the hero and wherever something is moving or can be pressed. A finished row turns green or warm grey.
 - **The QR is always white.** It is never inverted for dark mode and never tinted.
 
 ## Typography
@@ -105,9 +105,9 @@ The phone page (`phone/src/style.css`) uses the same values under shorter names 
 
 ## Elevation & Depth
 
-Flat cards on a softly lit canvas, as in Kairo. Depth comes from brand-tinted shadows, not borders (the hero has its own blue-lit `--shadow-hero`, listed under Colors):
-- `--shadow-card`: `0 10px 30px -16px rgba(15,42,107,.22)` light / `0 12px 32px -14px rgba(2,6,23,.7)` dark.
-- `--shadow-float` (dialogs, popovers, hover on actionable cards): `0 16px 36px -18px rgba(15,42,107,.3)` light / `0 18px 40px -16px rgba(2,6,23,.8)` dark.
+Flat cards on a quiet warm canvas. Depth comes from soft neutral shadows, not borders (the hero has its own blue-lit `--shadow-hero`, listed under Colors):
+- `--shadow-card`: `0 8px 24px -16px rgba(31,30,29,.2)` light / `0 10px 28px -14px rgba(0,0,0,.55)` dark.
+- `--shadow-float` (dialogs, popovers, hover on actionable cards): `0 16px 36px -18px rgba(31,30,29,.3)` light / `0 18px 40px -16px rgba(0,0,0,.7)` dark.
 
 No glassmorphism and no glowing edges. The only gradient is the logo tile, worn by the hero card; buttons and other cards stay flat.
 
@@ -120,7 +120,7 @@ The corner language follows the logo tile, whose 28-unit radius on a 120-unit ti
 ## Do's and Don'ts
 
 ### Do:
-- Keep Sendme recognisably a sibling of Kairo and Vaulty: same canvas glow, card radii, type and shadow grammar, with blue in amber's place.
+- Keep Sendme recognisably a sibling of Kairo and Vaulty: same card radii, type and shadow grammar and one brand-painted hero, with blue in amber's place.
 - Show state in words *and* colour ("Saved", "Already on laptop", "Failed – retry") so nothing relies on colour alone.
 - Give every live number tabular figures and an `aria-live="polite"` region on the phone.
 - Design both themes for every state: waiting, phone connected, receiving, done, failed, no network, firewall help.
