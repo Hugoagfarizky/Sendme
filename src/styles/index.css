@@ -4,56 +4,61 @@
   color-scheme: light dark;
 
   /*
-   * Sendme tokens (DESIGN.md). Same grammar as Kairo's Amber Bento with the
-   * Ribbon S navy in amber's place; neutrals lean cool to sit with it.
+   * Sendme tokens (DESIGN.md). Every surface is a tone of the Ribbon S blue:
+   * the canvas is the deepest, cards sit one step up, tiles another, and the
+   * QR doorway carries the logo tile's own gradient.
    */
-  --canvas-bg: light-dark(#e8ebf1, #0e1117);
-  --canvas-glow-1: light-dark(rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.04));
-  --canvas-glow-2: light-dark(rgba(29, 78, 216, 0.1), rgba(0, 0, 0, 0.45));
+  --canvas-bg: light-dark(#dce7fb, #07112a);
+  --canvas-glow-1: light-dark(rgba(255, 255, 255, 0.9), rgba(59, 130, 246, 0.13));
+  --canvas-glow-2: light-dark(rgba(29, 78, 216, 0.16), rgba(29, 78, 216, 0.2));
 
-  --surface-card: light-dark(#ffffff, #171b24);
-  --surface-subtle: light-dark(#f2f4f8, #1f2430);
-  --surface-tile: light-dark(#e4e8f0, #252b38);
-  --surface-tile-hover: light-dark(#d8dee9, #2e3544);
+  --surface-card: light-dark(#f7faff, #0e1b3e);
+  --surface-subtle: light-dark(#ebf2fe, #13234d);
+  --surface-tile: light-dark(#dde8fd, #1a2d5c);
+  --surface-tile-hover: light-dark(#cbdcfb, #22386f);
 
-  /* The one navy field: the QR doorway card */
-  --surface-hero: light-dark(#0f2a6b, #0d1a3a);
-  --surface-hero-elevated: light-dark(#163680, #15244b);
-  --text-on-hero: #f3f7ff;
-  --text-on-hero-muted: light-dark(#a9c3f5, #8fa9db);
+  /* The one doorway field: the QR card, painted with the logo tile */
+  --surface-hero: linear-gradient(152deg, #1d4ed8 0%, #163a9e 48%, #0f2a6b 100%);
+  --surface-hero-elevated: rgba(255, 255, 255, 0.12);
+  --text-on-hero: #f5f8ff;
+  --text-on-hero-muted: #c6d8fc;
   --brand-blade-1: #bfdbfe;
   --brand-blade-2: #93c5fd;
-  /* Status dots drawn on the navy hero (light-theme status colours sink into navy) */
+  /* Status dots drawn on the blue hero (light-theme status colours sink into it) */
   --hero-warning-dot: #fbbf24;
   --hero-saved-dot: #34d399;
-  --hero-failed-dot: #f87171;
+  --hero-failed-dot: #fca5a5;
 
-  --text-primary: light-dark(#111725, #eef2f8);
-  --text-secondary: light-dark(#586174, #a0a9ba);
-  --text-muted: light-dark(#6b7588, #8a94a6);
+  --text-primary: light-dark(#0b1b45, #eaf1ff);
+  --text-secondary: light-dark(#3a4f83, #aabfe9);
+  --text-muted: light-dark(#4d6194, #869dcc);
 
   --accent-solid: light-dark(#1d4ed8, #60a5fa);
   --accent-solid-hover: light-dark(#1e40af, #93c5fd);
-  --accent-solid-text: light-dark(#ffffff, #0a1a3f);
+  --accent-solid-text: light-dark(#ffffff, #081638);
 
-  --status-saved: light-dark(#059669, #34d399);
+  --status-saved: light-dark(#047857, #34d399);
   --status-warning: light-dark(#b45309, #fbbf24);
   --status-failed: light-dark(#dc2626, #f87171);
 
-  --border-subtle: light-dark(rgba(17, 23, 37, 0.07), rgba(255, 255, 255, 0.08));
-  --border-strong: light-dark(rgba(17, 23, 37, 0.16), rgba(255, 255, 255, 0.16));
+  --border-subtle: light-dark(rgba(15, 42, 107, 0.09), rgba(147, 197, 253, 0.1));
+  --border-strong: light-dark(rgba(15, 42, 107, 0.2), rgba(147, 197, 253, 0.22));
 
   --shadow-card: light-dark(
-    0 10px 30px -16px rgba(15, 42, 107, 0.14),
-    0 12px 32px -14px rgba(0, 0, 0, 0.55)
+    0 10px 30px -16px rgba(15, 42, 107, 0.22),
+    0 12px 32px -14px rgba(2, 6, 23, 0.7)
   );
   --shadow-float: light-dark(
-    0 16px 36px -18px rgba(15, 42, 107, 0.18),
-    0 18px 40px -16px rgba(0, 0, 0, 0.65)
+    0 16px 36px -18px rgba(15, 42, 107, 0.3),
+    0 18px 40px -16px rgba(2, 6, 23, 0.8)
+  );
+  --shadow-hero: light-dark(
+    0 18px 40px -18px rgba(29, 78, 216, 0.55),
+    0 18px 44px -16px rgba(0, 0, 0, 0.7)
   );
 
-  --scrollbar-thumb: light-dark(#6b7588, #737d8f);
-  --scrollbar-track: light-dark(#e8ebf1, #0e1117);
+  --scrollbar-thumb: light-dark(#7e94c6, #3d5795);
+  --scrollbar-track: light-dark(#dce7fb, #07112a);
 }
 
 * {
@@ -82,7 +87,7 @@ body {
 
 ::selection {
   background: var(--brand-blade-2);
-  color: #0a1a3f;
+  color: #081638;
 }
 
 :focus-visible {
@@ -110,9 +115,23 @@ body {
 }
 
 .bento-hero {
+  position: relative;
+  isolation: isolate;
   background: var(--surface-hero);
   color: var(--text-on-hero);
-  box-shadow: var(--shadow-float);
+  box-shadow: var(--shadow-hero);
+}
+
+/* The Ribbon S blades, cropped by the hero's top-right corner. Once, never repeated. */
+.hero-blades {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 150px;
+  height: 120px;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0.22;
 }
 
 /* Signature moment: a phone connected. One soft blade-blue ring, then rest. */

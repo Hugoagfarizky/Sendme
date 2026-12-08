@@ -25,6 +25,10 @@ export function ReceiverCard({ status, lastDevice, showHelp, onHelp }: ReceiverC
 
   return (
     <section aria-labelledby="scan-heading" className="bento-hero rounded-[28px] p-6 flex flex-col min-h-0 overflow-y-auto sendme-scroll">
+      <svg className="hero-blades" viewBox="0 0 150 120" aria-hidden="true" focusable="false">
+        <polygon points="21,-30 89,-30 199,122 131,122" fill="#FFFFFF" />
+        <polygon points="110.7,0 186,0 175,28 131,28" fill="var(--brand-blade-1)" />
+      </svg>
       <h1 id="scan-heading" className="text-[28px] leading-[1.15] font-semibold tracking-[-0.02em]">
         Scan to send
       </h1>

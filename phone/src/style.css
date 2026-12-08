@@ -1,40 +1,40 @@
-/* Sendme phone page. Tokens follow DESIGN.md: cool neutrals, one blue accent,
-   one navy field (the progress card while sending). */
+/* Sendme phone page. Tokens follow DESIGN.md: every surface is a tone of the
+   Ribbon S blue, and the progress card while sending wears the logo tile. */
 
 :root {
   color-scheme: light dark;
-  --canvas: light-dark(#e8ebf1, #0e1117);
-  --glow-1: light-dark(rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.04));
-  --glow-2: light-dark(rgba(29, 78, 216, 0.1), rgba(0, 0, 0, 0.45));
-  --card: light-dark(#ffffff, #171b24);
-  --subtle: light-dark(#f2f4f8, #1f2430);
-  --tile: light-dark(#e4e8f0, #252b38);
-  --accent-tint: light-dark(#dde8fd, #1a2a4f);
+  --canvas: light-dark(#dce7fb, #07112a);
+  --glow-1: light-dark(rgba(255, 255, 255, 0.9), rgba(59, 130, 246, 0.13));
+  --glow-2: light-dark(rgba(29, 78, 216, 0.16), rgba(29, 78, 216, 0.2));
+  --card: light-dark(#f7faff, #0e1b3e);
+  --subtle: light-dark(#ebf2fe, #13234d);
+  --tile: light-dark(#dde8fd, #1a2d5c);
+  --accent-tint: light-dark(#d3e2fd, #1c3470);
 
-  --text: light-dark(#111725, #eef2f8);
-  --text-2: light-dark(#586174, #a0a9ba);
-  --muted: light-dark(#6b7588, #8a94a6);
+  --text: light-dark(#0b1b45, #eaf1ff);
+  --text-2: light-dark(#3a4f83, #aabfe9);
+  --muted: light-dark(#4d6194, #869dcc);
 
   --accent: light-dark(#1d4ed8, #60a5fa);
   --accent-hover: light-dark(#1e40af, #93c5fd);
-  --accent-text: light-dark(#ffffff, #0a1a3f);
+  --accent-text: light-dark(#ffffff, #081638);
 
-  --hero: light-dark(#0f2a6b, #0d1a3a);
-  --hero-elevated: light-dark(#163680, #15244b);
-  --on-hero: #f3f7ff;
-  --on-hero-muted: light-dark(#a9c3f5, #8fa9db);
+  --hero: linear-gradient(152deg, #1d4ed8 0%, #163a9e 48%, #0f2a6b 100%);
+  --hero-elevated: rgba(255, 255, 255, 0.12);
+  --on-hero: #f5f8ff;
+  --on-hero-muted: #c6d8fc;
   --blade-2: #93c5fd;
 
-  --saved: light-dark(#059669, #34d399);
+  --saved: light-dark(#047857, #34d399);
   --saved-tint: light-dark(#d5f3e8, #10372c);
   --warning: light-dark(#b45309, #fbbf24);
   --warning-tint: light-dark(#fcecd2, #3a2b0c);
   --failed: light-dark(#dc2626, #f87171);
 
-  --border: light-dark(rgba(17, 23, 37, 0.07), rgba(255, 255, 255, 0.08));
-  --border-strong: light-dark(rgba(17, 23, 37, 0.16), rgba(255, 255, 255, 0.16));
-  --shadow-card: light-dark(0 10px 30px -16px rgba(15, 42, 107, 0.14), 0 12px 32px -14px rgba(0, 0, 0, 0.55));
-  --shadow-float: light-dark(0 16px 36px -18px rgba(15, 42, 107, 0.18), 0 18px 40px -16px rgba(0, 0, 0, 0.65));
+  --border: light-dark(rgba(15, 42, 107, 0.09), rgba(147, 197, 253, 0.1));
+  --border-strong: light-dark(rgba(15, 42, 107, 0.2), rgba(147, 197, 253, 0.22));
+  --shadow-card: light-dark(0 10px 30px -16px rgba(15, 42, 107, 0.22), 0 12px 32px -14px rgba(2, 6, 23, 0.7));
+  --shadow-float: light-dark(0 16px 36px -18px rgba(15, 42, 107, 0.3), 0 18px 40px -16px rgba(2, 6, 23, 0.8));
 
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 }
